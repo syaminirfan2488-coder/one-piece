@@ -1,0 +1,24 @@
+# E. Development Milestones
+
+Status legend: ✅ done (code complete, statically verified) · 🟡 partial · ⬜ not started.
+"Done" here means implemented and passing all checks available in this environment. **None of it has been run in Roblox Studio yet** — see `PROGRESS.md`.
+
+| # | Milestone | Deliverable | Exit criteria | Status |
+|---|---|---|---|---|
+| 1 | Inspect environment | Tooling report | Know what can/can't be verified | ✅ |
+| 2 | Architecture | Rojo project, folders, remotes, bootstraps, configs, utilities, persistence, anti-exploit | Rojo builds, lint clean, unit tests green | ✅ |
+| 3 | Movement & camera | Walk/run/sprint, dodge, landing, lock-on, shake, FOV | Feels responsive on PC and touch | ✅ code / ⬜ Studio |
+| 4 | Basic combat | 4-hit chain, heavy, launcher, air, dash, counter, server hits | Dummy takes correct damage in Studio | ✅ code / ⬜ Studio |
+| 5 | Animation + hit detection | Animation config + procedural fallback, hitboxes, hit-stop | Swings line up with hits | 🟡 procedural only; real anims need upload |
+| 5b | Elemental power | Tidecaller Z/X/C/V with server validation | All 4 usable, ultimate ≤1.6 s lockout | ⬜ |
+| 6 | Defence | Block, perfect block, guard break, dodge i-frames, counter, stun resistance | Sparring dummy can be perfect-blocked and countered | ✅ code / ⬜ Studio |
+| 7 | Enemies & AI | Deckhand, Duelist, Bosun Brute (patrol, aggro, patterns, death, rewards) | Enemies fight back and are beatable | 🟡 framework + 3 training archetypes |
+| 8 | Iron Captain | 3 phases, telegraphs, stagger, intro/defeat, reward screen | Beatable solo at Lv 5, fair | ⬜ |
+| 9 | Saltmere Isle | Harbor, village, forest, camp, training area, arena, NPC, shop, treasure | 60 FPS mid-tier phone | 🟡 harbor + training ring |
+| 10 | Quest & rewards | 7-step quest, dialogue, markers, server rewards | Completes start→finish, rewards once | ⬜ |
+| 11 | UI | PC + mobile HUD, boss bar, quest tracker, dialogue | No overlap at 16:9, 19.5:9, 4:3 | 🟡 HUD + mobile controls done; dialogue UI pending |
+| 12 | Persistence & MP | Save/load, multi-player validation, contribution rewards | 2-client test passes | 🟡 persistence done; MP not tested |
+| 13 | Polish | Real anims, licensed SFX, VFX meshes, camera tuning | Playtest feedback addressed | ⬜ |
+| 14 | QA | Full TEST_PLAN pass, profiling, bug fixes | No critical bugs | ⬜ |
+
+**Next task:** Step 3–6 Studio verification (see TEST_PLAN §2), then Step 5b (Tidecaller) and Step 7 (real enemies).

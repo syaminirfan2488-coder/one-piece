@@ -1,0 +1,76 @@
+# F. Prototype Testing Plan
+
+Two kinds of verification, kept strictly separate:
+
+| Kind | Where | Who/what | Status |
+|---|---|---|---|
+| **Static & unit** | Any machine | StyLua (Luau parse + format), Selene (lint), `rojo build`, Luau unit tests on the real Luau VM | ✅ automated, passing |
+| **Runtime / gameplay** | Roblox Studio + devices | A human playtester following §2–§5 | ⬜ **not yet executed** |
+
+## 1. Automated checks (run before every commit)
+
+```bash
+stylua --check src                       # every file parses as Luau and is formatted
+selene src                               # lint (needs Roblox std; see README)
+rojo build default.project.json -o build.rbxlx
+cargo run --release --manifest-path tools/luau-test-runner/Cargo.toml -- .
+```
+Current unit coverage: `AttackResolver` (chain, reset window, launcher, heavy cooldown, air slam, dash strike fallback, counter priority, config completeness) and `RateLimiter` (burst, refill, cap, key isolation). 20 tests.
+
+## 2. Studio smoke test — single player (Steps 2–6)
+Setup: `rojo serve`, connect the Rojo plugin, **Play** (F5). Turn on `CombatConfig.Debug.ShowHitboxes` for 2.6–2.8.
+
+| ID | Steps | Expected |
+|---|---|---|
+| 2.1 | Press Play | Output shows `[Bootstrap] Server ready`. No errors. Island, pier, training ring, 5 dummies appear. In Studio without API access: a clear "NOTHING WILL BE SAVED" warning. |
+| 2.2 | Spawn | You stand on the pier holding a cutlass. HUD: player panel, action bar, quest tracker. |
+| 2.3 | Walk/run/sprint | Default 18, `Shift` 28 with wider FOV, `Ctrl` 10. No Shift-lock toggling. |
+| 2.4 | Jump off a height | Hard landing dips camera and puffs dust. |
+| 2.5 | `LMB` ×4 on Training Dummy | 4 distinct swings, trails, damage numbers 6/6/7/12, 4th knocks the dummy down and away, combo counter shows. |
+| 2.6 | Hold `LMB` | Chain continues automatically, short pause after finisher. |
+| 2.7 | `LMB, LMB, R` | Third action is Launcher; dummy flies up. Then jump + `LMB` → Air Slam drives it down. |
+| 2.8 | `R` alone | Slow overhead, 15 dmg, Heavy slot shows 3.5 s cooldown. |
+| 2.9 | `Q` then `LMB` | Dodge burst + DashStrike thrust. Dodge slot shows 1.5 s cooldown. |
+| 2.10 | `LMB` on Guard Dummy | "BLOCK" numbers, low chip damage; after enough hits → "GUARD BREAK". `R` breaks guard immediately. |
+| 2.11 | Stand by Sparring Dummy, hold `F` | Its 3-hit chains show "BLOCK"; your guard meter drains then refills. |
+| 2.12 | Tap `F` just as its swing lands | "PERFECT", cyan flash, dummy staggers, "COUNTER!" prompt. Press `LMB` (still holding F is fine) → Counter knockdown. |
+| 2.13 | `Q` through its swing | "MISS" over you, no damage. |
+| 2.14 | Spam `F` | Re-raising within 0.35 s never yields "PERFECT". |
+| 2.15 | Let it hit you repeatedly | You get stunned, knocked back; after ~7 hits in 2.4 s you stop being stunned briefly. |
+| 2.16 | `T` near dummies | Gold outline + diamond on the most central target, camera frames both, character faces it. `T` again or walk 95 studs away releases. |
+| 2.17 | Kill a dummy | It dies, disappears, respawns after ~4 s. |
+
+## 3. Mobile (Studio device emulator + one real phone)
+| ID | Check | Expected |
+|---|---|---|
+| 3.1 | iPhone SE / 14 / iPad emulation | Buttons ring the jump button, none overlap it or each other (min gap 7 px on phone — verified numerically), nothing off-screen, HUD scaled (UIScale ≥ 0.62). |
+| 3.2 | Hold ATTACK | Chain continues. |
+| 3.3 | Hold BLOCK, tap DODGE, RUN toggle, LOCK | Same behaviour as PC. |
+| 3.4 | Particle load | VFX quality "Low" auto-selected; dense fight stays ≥ 50 FPS on a mid-range phone (MicroProfiler). |
+
+## 4. Multiplayer (Studio → Test → 2–3 players)
+| ID | Check | Expected |
+|---|---|---|
+| 4.1 | Two players hit the same dummy | Both see each other's swings, hits and numbers. Health in sync. |
+| 4.2 | PvP | Players cannot damage each other (`PvPEnabled = false`). |
+| 4.3 | Attribution | (Step 10) contribution split visible in reward screen. |
+| 4.4 | One player lags (Network sim 200 ms) | Own swings still feel instant; server still resolves hits; no double-hits. |
+
+## 5. Persistence (published place, API access on)
+| ID | Check | Expected |
+|---|---|---|
+| 5.1 | Gain EXP/coins (Step 10; or via command bar `PlayerDataService:AddExp`) → rejoin | Values restored. |
+| 5.2 | Join a second server while still in the first | Second waits for lock; first save releases it; no data loss. |
+| 5.3 | Shut down server (Studio stop) | BindToClose saves everyone. |
+| 5.4 | Force load failure (temporarily rename the DataStore to an invalid name) | Player is kicked with an explanation; nothing is written. |
+
+## 6. Exploit checks (Studio command bar on client, test only)
+| ID | Check | Expected |
+|---|---|---|
+| 6.1 | Fire `CombatRemote` 100×/frame | Requests dropped; one warning in output; server stable. |
+| 6.2 | Fire unknown action / bad payload types / NaN direction | Ignored silently. |
+| 6.3 | Set own WalkSpeed to 200 | Rubber-banded after 3 strikes. |
+| 6.4 | Attack while server says stunned | Rejected; no damage. |
+
+## 7. Performance budget
+Server heartbeat < 2 ms with 3 players + 10 enemies; client 60 FPS PC, ≥ 50 FPS mid-range phone in combat; remote traffic < 5 KB/s per player in combat. Measure with MicroProfiler and the Network stats panel — no numbers have been measured yet.

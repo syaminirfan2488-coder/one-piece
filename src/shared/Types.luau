@@ -1,0 +1,55 @@
+--[[
+	Types
+	Shared type definitions. Import with:
+	  local Types = require(ReplicatedStorage.Shared.Types)
+	  type AttackData = Types.AttackData
+]]
+
+export type AttackData = {
+	Damage: number,
+	Windup: number,
+	Recovery: number,
+	HitboxSize: Vector3,
+	HitboxOffset: number,
+	Stun: number,
+	Knockback: number,
+	Lift: number,
+	Lunge: number,
+	HitStop: number,
+	Shake: number,
+	Knockdown: boolean?,
+	GuardBreak: boolean?,
+	EndsCombo: boolean?,
+	Cooldown: number?,
+	Animation: string,
+	Sound: string,
+}
+
+export type AttackInput = "M1" | "Heavy"
+
+-- Snapshot the resolver needs to pick an attack. Built from server state on the
+-- server and from predicted local state on the client.
+export type ResolveContext = {
+	now: number,
+	comboIndex: number, -- last M1 index performed in the current chain (0 = none)
+	lastM1Time: number,
+	lastDodgeTime: number,
+	airborne: boolean,
+	counterReady: boolean,
+	isReady: (attackId: string) -> boolean, -- per-attack cooldown check
+}
+
+export type HitResult = "Hit" | "Block" | "PerfectBlock" | "GuardBreak" | "Dodged"
+
+export type PlayerData = {
+	Version: number,
+	Level: number,
+	Exp: number,
+	Coins: number,
+	Weapon: string,
+	UnlockedAbilities: { [string]: boolean },
+	Quests: { [string]: { Stage: number, Completed: boolean } },
+	Stats: { EnemiesDefeated: number, BossesDefeated: number },
+}
+
+return {}

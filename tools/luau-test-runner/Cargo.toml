@@ -1,0 +1,11 @@
+[package]
+name = "luau-test-runner"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Runs the pure-logic Luau modules (no Roblox engine APIs) outside Studio,
+# using the real Luau VM embedded through mlua. See tests/README.md.
+
+[dependencies]
+mlua = { version = "0.10", features = ["luau", "vendored"] }

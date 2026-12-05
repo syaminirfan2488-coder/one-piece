@@ -1,0 +1,97 @@
+{
+  "name": "ProjectGrandLine",
+  "globIgnorePaths": ["**/*.spec.luau", "**/*.md"],
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "CombatRemote": { "$className": "RemoteEvent" },
+        "AbilityRemote": { "$className": "RemoteEvent" },
+        "QuestRemote": { "$className": "RemoteEvent" },
+        "UIEvent": { "$className": "RemoteEvent" },
+        "VFXEvent": { "$className": "UnreliableRemoteEvent" }
+      }
+    },
+
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+
+    "ServerStorage": {
+      "Assets": {
+        "$className": "Folder",
+        "EnemyModels": { "$className": "Folder" },
+        "BossModels": { "$className": "Folder" },
+        "Weapons": { "$className": "Folder" }
+      }
+    },
+
+    "StarterPlayer": {
+      "$properties": {
+        "CameraMaxZoomDistance": 45,
+        "CameraMinZoomDistance": 6,
+        "CharacterWalkSpeed": 18,
+        "EnableMouseLockOption": false
+      },
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true,
+        "Gravity": 196.2
+      }
+    },
+
+    "Lighting": {
+      "$properties": {
+        "Technology": "ShadowMap",
+        "ClockTime": 15.2,
+        "Brightness": 2.6,
+        "GlobalShadows": true,
+        "Ambient": [0.27, 0.29, 0.33],
+        "OutdoorAmbient": [0.55, 0.55, 0.6],
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.6
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.32,
+          "Offset": 0.12,
+          "Haze": 1.4,
+          "Glare": 0.25,
+          "Color": [0.78, 0.86, 0.92],
+          "Decay": [0.42, 0.55, 0.68]
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": { "Intensity": 0.35, "Size": 24, "Threshold": 1.4 }
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": { "Intensity": 0.06, "Spread": 0.6 }
+      },
+      "ColorCorrection": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": { "Saturation": 0.12, "Contrast": 0.08, "TintColor": [1, 0.98, 0.95] }
+      }
+    },
+
+    "SoundService": {
+      "$properties": { "RespectFilteringEnabled": true }
+    }
+  }
+}

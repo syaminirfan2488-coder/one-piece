@@ -1,0 +1,91 @@
+-- Engine stand-ins for pure-logic modules. Anything that needs real engine
+-- behaviour (physics, instances, networking) is out of scope for these tests.
+
+local clock = 0
+os.clock = function()
+	return clock
+end
+function __advance(seconds)
+	clock += seconds
+end
+
+Vector3 = {}
+Vector3.__index = Vector3
+function Vector3.new(x, y, z)
+	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3)
+end
+
+task = {
+	spawn = function(fn, ...)
+		if type(fn) == "thread" then
+			return coroutine.resume(fn, ...)
+		end
+		return fn(...)
+	end,
+	defer = function(fn, ...)
+		return fn(...)
+	end,
+}
+
+-- Virtual instance tree over src/shared, mounted like Rojo does.
+local Node = {}
+Node.__index = function(self, key)
+	local raw = rawget(Node, key)
+	if raw then
+		return raw
+	end
+	local path = rawget(self, "__path") .. "/" .. key
+	if __exists(path .. ".luau") then
+		return setmetatable({ Name = key, Parent = self, __path = path, __file = path .. ".luau" }, Node)
+	elseif __exists(path) then
+		return setmetatable({ Name = key, Parent = self, __path = path }, Node)
+	end
+	error("no child " .. key .. " under " .. rawget(self, "__path"), 2)
+end
+
+local sharedRoot = setmetatable({ Name = "Shared", __path = __SHARED_ROOT }, Node)
+SHARED = sharedRoot
+
+local cache = {}
+local nativeRequire = require
+function require(target)
+	if type(target) == "table" and rawget(target, "__file") then
+		local file = rawget(target, "__file")
+		if cache[file] == nil then
+			local chunk = __compile(__readFile(file), file)
+			-- Each module sees its own `script`.
+			local env = setmetatable({ script = target }, { __index = _G })
+			setfenv(chunk, env)
+			cache[file] = chunk()
+		end
+		return cache[file]
+	end
+	return nativeRequire(target)
+end
+
+-- Tiny test framework ------------------------------------------------------
+
+__results = { passed = 0, failed = 0 }
+local currentSuite = ""
+
+function describe(name, fn)
+	currentSuite = name
+	fn()
+end
+
+function it(name, fn)
+	local ok, err = pcall(fn)
+	if ok then
+		__results.passed += 1
+		print("  PASS  " .. currentSuite .. " :: " .. name)
+	else
+		__results.failed += 1
+		print("  FAIL  " .. currentSuite .. " :: " .. name .. "\n        " .. tostring(err))
+	end
+end
+
+function expectEqual(actual, expected, label)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", label or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
