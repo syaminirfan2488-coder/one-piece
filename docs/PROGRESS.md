@@ -121,3 +121,67 @@ Continue from the last entry. Every entry separates **verified here** (static/un
 **8. Remaining problems.** As Entry 1 §8. `Player:GetNetworkPing()` is used as the latency estimate; if playtests show defence still feels late (or too lenient), tune `CombatConfig.Network.MaxLatencyCompensation`.
 
 **9. Next task.** Studio playtest (SETUP.md "Try the combat" + TEST_PLAN §2b). Then Step 5b: Tidecaller abilities.
+
+## Entry 4 — Stage 3: enemy AI framework and The Iron Captain
+
+**1. Objective.** Enemy AI framework and the Iron Captain boss. Required: three phases, readable telegraphs, unique attack patterns, health UI, stagger, a defeat sequence and reward validation, all integrated with the Stage 2 combat framework without duplicating systems.
+
+**Integration approach.** Enemies and the boss are ordinary `CombatState` combatants and act only through `CombatService`.
+- New attack sources plug in through `AttackRegistry`.
+- Area attacks (`ExecuteShapedAttack`) resolve through the same `ApplyHit → DefenseResolver` path as sword hits, so dodge, block, perfect block and guard break all apply.
+- Poise and stagger reuse the existing `resolveStun` poise path. It now reports `poiseBroken`.
+
+**2. Files created.**
+- Shared: `Config/EnemyConfig`, `Config/BossConfig`, `Combat/AttackRegistry`.
+- Server: `AI/AIUtil`, `AI/EnemyBrain`, `AI/DummyBrains`, `AI/BossLogic`, `Combat/Telegraph`, `Services/BossService`, `Services/RewardService`, `Utilities/RewardCalculator`.
+- Client: `Controllers/EncounterController`.
+- Tests: `Boss.spec`, `EnemyConfig.spec`, `RewardCalculator.spec`.
+- Docs: `docs/ENEMIES_AND_BOSS.md`.
+
+**3. Files modified.**
+- `CombatService`: new signals; named, shaped and cancel attack entry points; invulnerability; poise replication.
+- `CombatState`: poise and invulnerability fields and setters.
+- `DefenseResolver`: `poiseBroken`.
+- `AttackResolver`: delegates to the registry.
+- `EnemyService`: rewritten as a data-driven framework with a brain registry, signals and stagger. The training dummies' behaviour is unchanged.
+- `MapService`: pirate camp and boss arena.
+- `WeaponBuilder`: weapon follows rig scale.
+- `Net`: Stagger, Shockwave, BossStart, BossPhase, BossEnd and Reward events.
+- `GameConfig`: v0.3.0, `Features.Boss = true`.
+- `AnimationConfig` and `ProceduralPoses`: Roar.
+- Client controllers:
+  - `UIController`: boss bar phases and poise, banner, reward panel.
+  - `CameraController`: `Focus`.
+  - `VFXController`: glint, shockwave, boss slash styles.
+  - `CombatController`: glint, stagger, shockwave and IMMUNE handling.
+- Bootstraps: load order.
+- Test runner: `SERVER` mount, plus `Color3` and `ReplicatedStorage` stubs.
+- `Config.spec`: Boss flag is now expected on.
+- Docs: MILESTONES, ARCHITECTURE, TEST_PLAN §2c, SETUP, GDD, README.
+
+**4. Technical implementation.** See `docs/ENEMIES_AND_BOSS.md`. In brief:
+- **Enemy AI.** One tick loop drives named brains. The melee state machine runs Idle → Engage/Wait → Return, with an engagement limiter of 2 attackers per player. Enemies react to player swings through the `AttackStarted` signal: blocking or timed perfect blocks. The Duelist back-steps after taking hits.
+- **Boss.** An encounter state machine (Dormant → Intro → Active ⇄ Transition → Defeated, plus Reset) runs cancellable pattern coroutines. Ground markers come with a client-side fill timed to server `LandsAt`.
+- **Rewards.** Payment is server-only: once per enemy, contribution of at least 5 %, player present, and for the boss, arena participation. The first-clear bonus is paid once.
+
+**5. Dependencies.** No new external dependencies.
+
+**6. Tests executed (cloud, no Studio).** `scripts/verify.sh`:
+- StyLua ✅
+- Selene (offline std) ✅ 0 errors, 0 warnings
+- Rojo build ✅
+- Unit tests ✅ **81/81** (27 new)
+
+The new readability test caught a real defect during this stage: the Duelist's M1 windup was 0.23 s, too fast to read. Its windup scale was raised from 1.9 to 2.2.
+
+**7. Not yet verified — requires Studio.** TEST_PLAN §2c (3.1–3.15). **No Studio runtime test has been executed.** Boss balance ("beatable solo at Lv 5") is untested. All numbers are first-pass estimates.
+
+**8. Remaining problems / risks.**
+- **Movement.** There is no pathfinding (straight-line `MoveTo`), so enemies can snag on camp props or pillars.
+- **Charge.** The Charge resolves along the whole lane at the moment the marker completes.
+- **Physics.** Knockback on scaled NPCs and the boss's charge burst depend on Roblox physics and must be checked in play.
+- **Animation.** Boss poses are procedural.
+- **Unbuilt GDD items.** The GDD's arena set pieces and the contribution % on the reward screen are not built.
+- **Performance.** Telegraph parts replicate as normal parts. That is fine for the small counts here, but it needs checking on phones under StreamingEnabled.
+
+**9. Next task.** Studio playtest (SETUP "Fight enemies and the boss" + TEST_PLAN §2c). Report errors and balance feedback. Then Step 5b (Tidecaller) and Step 10 (quest, wired to `RewardService.EnemyDefeated` / `BossService.Defeated`).

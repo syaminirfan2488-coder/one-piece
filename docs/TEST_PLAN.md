@@ -47,6 +47,27 @@ Setup: `rojo serve`, connect the Rojo plugin, **Play** (F5). Turn on `CombatConf
 | 2.21 | Hit a dummy from behind | It pitches forward (back-hit reaction) instead of back. |
 | 2.22 | Perfect-block the Sparring Dummy mid-chain | Its chain stops; it restarts from hit 1 later. |
 
+### 2c. Stage 3 — enemies and the Iron Captain
+Pirate camp: west of the training ring. Arena: north (stone circle with pillars, open to the south).
+
+| ID | Steps | Expected |
+|---|---|---|
+| 3.1 | Walk towards the camp | Deckhands patrol near home; within ~40 studs they run at you. Every enemy swing shows a gold glint first. |
+| 3.2 | Stand among 4+ Deckhands | At most 2 attack at once; others circle at range (Properties → attribute `AIState` = Wait). |
+| 3.3 | Run ~80 studs from the camp | Enemies give up, walk home, heal to full. |
+| 3.4 | Kill a Deckhand | Toast `Deckhand defeated +35 EXP +12 Coins`; Coins in leaderstats rise; it respawns after 20 s. |
+| 3.5 | Swing at the Duelist repeatedly | Sometimes "PERFECT" on you (it parried) — you are stunned; it back-steps after 2 clean hits. |
+| 3.6 | Fight the Bosun Brute | Light hits don't flinch it; after ~60 damage: gold ring, "STAGGER", it stands helpless ~1.8 s. Its Heavy shows a **red** glint (guard break). |
+| 3.7 | Enter the arena | Boss bar + "THE IRON CAPTAIN" banner, roar, camera eases toward him; you can still move. Hits during intro show "IMMUNE". |
+| 3.8 | Phase I | Cleave combo (3 swings, glints), Slam (red circle filling in ~1 s), Charge (red lane). Dodging out/through avoids damage; perfect block works on cleaves. |
+| 3.9 | Break poise | Poise bar (thin gold under health) empties → stagger 2.5 s, markers on the ground vanish. |
+| 3.10 | Bring him below 66 % / 33 % | Phase banner, roar, brief IMMUNE; phase label updates; Phase III adds Anchorfall (3 circles at your position in sequence). |
+| 3.11 | Leave the arena mid-fight | "You left the arena", bar hides; after 6 s alone the boss resets (full health). |
+| 3.12 | Die to the boss | Bar hides; boss resets 6 s later if nobody else is inside. |
+| 3.13 | Defeat him | VICTORY banner + camera focus, then reward panel (+600 EXP +400 Coins, plus first-clear bonus once). Second kill: no bonus. Respawns after 60 s. |
+| 3.14 | 2 players: one deals a single hit, the other the rest | Only the player above 5 % of damage is paid. |
+| 3.15 | Performance | Server Script Activity: EnemyService + BossService well under 3 % with all enemies active. |
+
 ## 3. Mobile (Studio device emulator + one real phone)
 | ID | Check | Expected |
 |---|---|---|

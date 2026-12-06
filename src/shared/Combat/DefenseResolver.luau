@@ -74,6 +74,7 @@ export type StunVerdict = {
 	stunned: boolean, -- apply attack.Stun / knockback / knockdown
 	immune: boolean, -- stun resistance kicked in
 	armoured: boolean, -- poise absorbed the stun
+	poiseBroken: boolean, -- this hit broke poise: caller applies a stagger
 	chainHits: number,
 	stunImmuneUntil: number,
 	poise: number?,
@@ -92,12 +93,14 @@ function DefenseResolver.resolveStun(damage: number, s: StunSnapshot): StunVerdi
 
 	local poise = s.poise
 	local armoured = false
+	local poiseBroken = false
 	if poise ~= nil then
 		poise -= damage
 		if poise > 0 then
 			armoured = true
 		else
 			poise = s.maxPoise or 0 -- broken: this hit staggers, poise refills
+			poiseBroken = true
 		end
 	end
 
@@ -105,6 +108,7 @@ function DefenseResolver.resolveStun(damage: number, s: StunSnapshot): StunVerdi
 		stunned = not immune and not armoured,
 		immune = immune,
 		armoured = armoured,
+		poiseBroken = poiseBroken,
 		chainHits = chainHits,
 		stunImmuneUntil = stunImmuneUntil,
 		poise = poise,

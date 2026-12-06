@@ -192,6 +192,21 @@ ProceduralPoses.Poses = {
 		} },
 		{ Duration = 0.5, Style = quad, Joints = { Waist = A(rad(18), 0, 0), Neck = A(rad(15), 0, 0) } },
 	},
+	-- Boss intro / phase change: arms spread, chest out, head thrown back
+	Roar = {
+		{ Duration = 0.35, Style = quad, Joints = {
+			Waist = A(rad(15), 0, 0), Neck = A(rad(20), 0, 0), RightShoulder = A(rad(-20), 0, rad(15)),
+			LeftShoulder = A(rad(-20), 0, rad(-15)),
+		} },
+		{ Duration = 0.18, Style = back, Joints = {
+			Waist = A(rad(-18), 0, 0), Neck = A(rad(-25), 0, 0), RightShoulder = A(rad(40), 0, rad(70)),
+			LeftShoulder = A(rad(40), 0, rad(-70)), RightHip = A(rad(10), 0, 0), LeftHip = A(rad(-10), 0, 0),
+		} },
+		{ Duration = 1.0, Style = quad, Joints = {
+			Waist = A(rad(-15), 0, 0), Neck = A(rad(-22), 0, 0), RightShoulder = A(rad(35), 0, rad(65)),
+			LeftShoulder = A(rad(35), 0, rad(-65)),
+		} },
+	},
 	Land = {
 		{ Duration = 0.05, Style = quad, Joints = {
 			Root = A(rad(-12), 0, 0), RightHip = A(rad(35), 0, 0), LeftHip = A(rad(35), 0, 0),

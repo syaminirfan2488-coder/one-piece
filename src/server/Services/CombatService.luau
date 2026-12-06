@@ -11,9 +11,16 @@
 	NPC AI calls the same RequestAttack / SetBlock / RequestDodge functions,
 	so enemies obey exactly the same rules as players.
 
-	Signals for other systems (quests, rewards, bosses):
+	Signals for other systems (quests, rewards, bosses, AI):
 	  HitResolved(attackerState, victimState, damage, result)
 	  Killed(victimState, killerState?)
+	  PoiseBroken(victimState, attackerState)   hyper-armour broken: stagger it
+	  AttackStarted(state, attackId, windup, direction)   AI reads player swings
+
+	NPC-only entry points (Stage 3):
+	  RequestNamedAttack  a specific attack id from AttackRegistry (boss moves)
+	  ExecuteShapedAttack telegraphed ground areas (circles / lanes) that resolve
+	                      through the same ApplyHit -> DefenseResolver path
 ]]
 
 local Players = game:GetService("Players")
@@ -31,6 +38,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 local CombatState = require(script.Parent.Parent.Combat.CombatState)
 local Hitbox = require(script.Parent.Parent.Combat.Hitbox)
+local Telegraph = require(script.Parent.Parent.Combat.Telegraph)
 local Validate = require(script.Parent.Parent.Utilities.Validate)
 local AntiExploitService = require(script.Parent.AntiExploitService)
 
@@ -40,6 +48,8 @@ type AttackData = Types.AttackData
 local CombatService = {}
 CombatService.HitResolved = Signal.new()
 CombatService.Killed = Signal.new()
+CombatService.PoiseBroken = Signal.new()
+CombatService.AttackStarted = Signal.new()
 
 local VFX = Net.VFXEvents
 local Block = CombatConfig.Block
@@ -155,6 +165,10 @@ function CombatService:_resolveHit(
 		return
 	end
 	local now = Time.now()
+	if victim.invulnerable then
+		Net.VFX:FireAllClients(VFX.Dodged, attacker.model, victim.model)
+		return
+	end
 
 	local toAttacker = ModelUtil.flat(attacker.root.Position - victim.root.Position)
 	local pushDirection = -toAttacker
@@ -215,12 +229,14 @@ function CombatService:_resolveHit(
 		lastHitTaken = victim.lastHitTaken,
 		stunImmuneUntil = victim.stunImmuneUntil,
 		poise = victim.poise,
-		maxPoise = victim.model:GetAttribute("MaxPoise"),
+		maxPoise = victim.maxPoise,
 	})
 	victim.chainHits = stun.chainHits
 	victim.lastHitTaken = now
 	victim.stunImmuneUntil = stun.stunImmuneUntil
-	victim.poise = stun.poise
+	if stun.poise ~= nil then
+		CombatState.SetPoise(victim, stun.poise)
+	end
 
 	if stun.stunned and CombatState.IsAlive(victim) then
 		local velocity = pushDirection * attack.Knockback + Vector3.new(0, attack.Lift, 0)
@@ -239,6 +255,9 @@ function CombatService:_resolveHit(
 
 	Net.VFX:FireAllClients(VFX.Hit, attacker.model, victim.model, attackId, damage, not stun.stunned)
 	self.HitResolved:Fire(attacker, victim, damage, "Hit")
+	if stun.poiseBroken and CombatState.IsAlive(victim) then
+		self.PoiseBroken:Fire(victim, attacker)
+	end
 end
 
 -- Resolves one attack connecting with one victim. Hits on players wait out
@@ -311,6 +330,7 @@ function CombatService:ExecuteAttack(state: State, attackId: string, aim: Vector
 
 	-- Clients get the real windup so telegraphs and poses match the hit timing.
 	Net.VFX:FireAllClients(VFX.Attack, state.model, attackId, windup)
+	self.AttackStarted:Fire(state, attackId, windup, direction)
 
 	task.delay(windup, function()
 		if state.attackToken ~= token or not CombatState.IsAlive(state) then
@@ -379,6 +399,120 @@ function CombatService:RequestAttack(
 
 	self:ExecuteAttack(state, attackId, aim, newIndex)
 	return attackId
+end
+
+-- NPC entry point for a specific registered attack (boss moves, scripted swings).
+-- Same legality checks as RequestAttack; never reachable from a client remote.
+function CombatService:RequestNamedAttack(state: State, attackId: string, aim: Vector3?): boolean
+	assert(not state.isPlayer, "RequestNamedAttack is NPC-only")
+	local attack = AttackResolver.get(attackId)
+	if not attack then
+		warn(`[Combat] unknown attack {attackId}`)
+		return false
+	end
+	if not CombatState.CanAct(state) or state.blocking or not CombatState.IsReady(state, attackId) then
+		return false
+	end
+	self:ExecuteAttack(state, attackId, aim, 0)
+	return true
+end
+
+export type ShapedOptions = {
+	onImpact: ((shape: Telegraph.Shape, index: number) -> ())?, -- e.g. move the boss on a charge
+	extraBusy: number?, -- added to the busy time (pauses between impacts)
+}
+
+-- Telegraphed area attack for NPCs. Every shape shows a ground marker for its
+-- windup, then hits everything inside it through ApplyHit (so dodge i-frames,
+-- block, perfect block and guard break all work exactly as for melee).
+-- Cancelled like any attack: stagger / stun / death removes the markers.
+-- Returns the total time until the last impact.
+function CombatService:ExecuteShapedAttack(
+	state: State,
+	attackId: string,
+	shapes: { Telegraph.Shape },
+	options: ShapedOptions?
+): number?
+	local attack = AttackResolver.get(attackId)
+	if not attack or #shapes == 0 then
+		return nil
+	end
+	if not CombatState.CanAct(state) or state.blocking then
+		return nil
+	end
+	local opts = options or {}
+	local windup = attack.Windup * state.windupScale
+	local lastImpact = 0
+	for _, shape in shapes do
+		lastImpact = math.max(lastImpact, (shape.delay or 0) + windup)
+	end
+
+	CombatState.SetBusy(state, lastImpact + attack.Recovery + (opts.extraBusy or 0))
+	CombatState.TagCombat(state)
+	if attack.Cooldown then
+		CombatState.SetCooldown(state, attackId, attack.Cooldown)
+	end
+	state.attackToken += 1
+	local token = state.attackToken
+	local function isLive()
+		return state.attackToken == token and CombatState.IsAlive(state)
+	end
+
+	local first = shapes[1]
+	local facing = ModelUtil.flat(
+		if first.kind == "Lane" and first.direction
+			then first.direction
+			else first.position - state.root.Position
+	)
+	if facing ~= Vector3.zero then
+		local position = state.root.Position
+		state.root.CFrame = CFrame.lookAt(position, position + facing.Unit)
+	end
+	Net.VFX:FireAllClients(VFX.Attack, state.model, attackId, windup)
+	self.AttackStarted:Fire(state, attackId, windup, facing)
+
+	local now = Time.now()
+	for index, shape in shapes do
+		local delay = shape.delay or 0
+		task.delay(delay, function()
+			if not isLive() then
+				return
+			end
+			Telegraph.Show(shape, windup, now + delay + windup, isLive, { state.model })
+			task.wait(windup)
+			if not isLive() then
+				return
+			end
+			if opts.onImpact then
+				opts.onImpact(shape, index)
+			end
+			local victims
+			if shape.kind == "Circle" then
+				victims = Hitbox.QueryRadius(shape.position, shape.radius or 1, { state.model })
+			else
+				local size = Vector3.new(shape.width or 1, 12, shape.length or 1)
+				victims = Hitbox.QueryBox(Telegraph.LaneCFrame(shape), size, { state.model })
+			end
+			for _, model in victims do
+				local victim = CombatState.Get(model)
+				if victim then
+					self:ApplyHit(state, victim, attackId, attack)
+				end
+			end
+			local radius = shape.radius or (shape.width or 4)
+			local centre = if shape.kind == "Circle"
+				then shape.position
+				else shape.position + (shape.direction or Vector3.zero) * (shape.length or 0)
+			Net.VFX:FireAllClients(VFX.Shockwave, centre, radius, attackId)
+		end)
+	end
+	return lastImpact
+end
+
+-- Cancels whatever this combatant is winding up (telegraphs vanish with it).
+function CombatService:CancelAttack(state: State)
+	state.attackToken += 1
+	state.queuedAttack = nil
 end
 
 function CombatService:SetBlock(state: State, blocking: boolean): boolean

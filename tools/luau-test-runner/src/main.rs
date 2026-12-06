@@ -58,6 +58,8 @@ fn install(lua: &Lua, root: &Path) -> Result<()> {
     let globals = lua.globals();
     let shared = root.join("src").join("shared");
     globals.set("__SHARED_ROOT", shared.to_string_lossy().to_string())?;
+    let server = root.join("src").join("server");
+    globals.set("__SERVER_ROOT", server.to_string_lossy().to_string())?;
     let read: Function = lua.create_function(|_, path: String| {
         std::fs::read_to_string(&path).map_err(mlua::Error::external)
     })?;

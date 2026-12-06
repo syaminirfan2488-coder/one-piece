@@ -38,6 +38,7 @@ local AnimationConfig = {
 	HitReactBack = { Id = "", Priority = Enum.AnimationPriority.Action2 },
 	BlockImpact = { Id = "", Priority = Enum.AnimationPriority.Action2 },
 	Stagger = { Id = "", Priority = Enum.AnimationPriority.Action2 },
+	Roar = { Id = "", Priority = Enum.AnimationPriority.Action }, -- boss intro / phase change
 	Death = { Id = "", Priority = Enum.AnimationPriority.Action4 },
 }
 

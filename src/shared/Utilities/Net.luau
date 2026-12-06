@@ -49,12 +49,18 @@ Net.VFXEvents = table.freeze({
 	GuardBreak = "GuardBreak",
 	Dodge = "Dodge",
 	Dodged = "Dodged",
+	Stagger = "Stagger", -- (model, duration) poise broken
+	Shockwave = "Shockwave", -- (position, radius, attackId) shaped attack impact
 })
 
 -- Server -> client UI messages on UIEvent.
 Net.UIEvents = table.freeze({
 	Notify = "Notify",
 	LevelUp = "LevelUp",
+	BossStart = "BossStart", -- (model, displayName, title, phaseCount, introDuration)
+	BossPhase = "BossPhase", -- (model, phaseIndex, phaseName, duration)
+	BossEnd = "BossEnd", -- (model, "Defeated" | "Reset")
+	Reward = "Reward", -- (summary table) reward screen
 })
 
 return table.freeze(Net)

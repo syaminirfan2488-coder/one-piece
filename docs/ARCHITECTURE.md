@@ -67,21 +67,24 @@ repo/                                   Roblox place
 │  ├─ shared/                     ──►   ReplicatedStorage.Shared
 │  │  ├─ Types.luau
 │  │  ├─ Config/  GameConfig · CombatConfig · PlayerConfig · AbilityConfig · QuestConfig
+│  │  │           EnemyConfig · BossConfig
 │  │  │           AnimationConfig · SoundConfig · InputConfig · Theme · VFXConfig
-│  │  ├─ Combat/  AttackResolver · Physics
+│  │  ├─ Combat/  AttackRegistry · AttackResolver · DefenseResolver · Physics
 │  │  └─ Utilities/ Net · Signal · Trove · Pool · RateLimiter · Time · ModelUtil
 │  ├─ server/                     ──►   ServerScriptService.Server
 │  │  ├─ Bootstrap.server.luau
 │  │  ├─ Services/ AntiExploitService · PlayerDataService · MapService
 │  │  │            CharacterService · CombatService · EnemyService
-│  │  │            (+ AbilityService, BossService, QuestService, RewardService — later steps)
-│  │  ├─ Combat/   CombatState · Hitbox
-│  │  └─ Utilities/ Validate · WeaponBuilder · NPCFactory
+│  │  │            RewardService · BossService
+│  │  │            (+ AbilityService, QuestService — later steps)
+│  │  ├─ AI/       AIUtil · EnemyBrain · DummyBrains · BossLogic
+│  │  ├─ Combat/   CombatState · Hitbox · Telegraph
+│  │  └─ Utilities/ Validate · WeaponBuilder · NPCFactory · RewardCalculator
 │  └─ client/                     ──►   StarterPlayer.StarterPlayerScripts.Client
 │     ├─ Bootstrap.client.luau
 │     ├─ Controllers/ InputController · AnimationController · AudioController
 │     │               VFXController · CameraController · MovementController
-│     │               UIController · CombatController
+│     │               UIController · CombatController · EncounterController
 │     └─ Animation/ ProceduralPoses
 │                                        ReplicatedStorage.Remotes (5 remotes, project file)
 │                                        ServerStorage.Assets/{EnemyModels,BossModels,Weapons}
@@ -102,7 +105,8 @@ Deviations from the suggested structure, and why:
 - **No `CameraController`/`InputController` split from a separate "Controller" folder** — all client controllers share one folder with one bootstrap and explicit order.
 - **`CombatState` and `Hitbox` are modules, not services** — they hold no lifecycle, only data and queries.
 - **`Map` is not declared in the project file** — an existing `Workspace.Map` tells MapService a hand-built map is present, so declaring it would stop island generation.
-- **Ability/Boss/Quest/Reward services are not stubbed** — each is added with its step (their data already lives in `AbilityConfig`/`QuestConfig`), avoiding dead code.
+- **Ability/Quest services are not stubbed** — each is added with its step (their data already lives in `AbilityConfig`/`QuestConfig`), avoiding dead code.
+- **`server/AI/` holds brains, not services** — EnemyService owns the tick loop; brains are plain tables registered by name (BossService registers the boss brain).
 - **`VFXEvent` (unreliable) added** — cosmetic traffic must not compete with reliable gameplay messages.
 
 ---
@@ -119,11 +123,14 @@ MapService         ─► (CollectionService only)
 CharacterService   ─► PlayerDataService, CombatState, WeaponBuilder, PlayerConfig
 CombatService      ─► AntiExploitService, CombatState, Hitbox, Validate,
                       AttackResolver, Physics, CombatConfig, Net, Signal
-EnemyService       ─► CombatService, MapService, CombatState, NPCFactory, WeaponBuilder
+CombatService      ─► + Telegraph, AttackRegistry (via AttackResolver)
+EnemyService       ─► CombatService, MapService, CombatState, NPCFactory, WeaponBuilder,
+                      EnemyConfig, AI/{DummyBrains, EnemyBrain ─► AIUtil, CombatService}
+RewardService      ─► EnemyService.Died, PlayerDataService, RewardCalculator, EnemyConfig
+BossService        ─► EnemyService (spawn, brain registry, Died/Staggered), CombatService,
+                      RewardService.Grant, MapService markers, BossLogic, BossConfig
 (Step 5)  AbilityService ─► CombatService, CharacterService (energy), AntiExploitService
-(Step 8)  BossService    ─► EnemyService framework, CombatService
-(Step 10) QuestService   ─► CombatService.Killed, PlayerDataService, RewardService
-(Step 10) RewardService  ─► PlayerDataService, CombatState.damageBy (attribution)
+(Step 10) QuestService   ─► RewardService.EnemyDefeated, BossService.Defeated, PlayerDataService
 ```
 **Client**
 ```
@@ -134,5 +141,6 @@ CameraController                               │
 MovementController ─► Camera, Animation, Audio, VFX, Input
 UIController ─► Input, Movement
 CombatController ─► all of the above + AttackResolver (shared)
+EncounterController ─► Animation, Camera, UI, VFX (telegraph fills, boss flow, rewards)
 ```
 **Build-step dependencies:** 3 Movement/Camera → 4 Combat → 5 Animation/Hitbox → 6 Defence → 7 Enemies → 8 Boss → 9 Island → 10 Quests → 11 UI → 12 Persistence/MP → 13 Polish → 14 QA. Steps 2–6 are implemented as one vertical slice because they share the same code paths.

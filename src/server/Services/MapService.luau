@@ -2,10 +2,10 @@
 	MapService
 	Builds the playable space at server start when no hand-built map exists.
 
-	STEP 2 SCOPE: a compact island core (beach, grass plateau, harbor spawn
-	and a training ring) so combat can be tested. The full starter island
-	(village, forest, enemy camp, boss arena, treasure) is Step 9 and will
-	extend BuildIsland().
+	STAGE 3 SCOPE: a compact island core (beach, grass plateau, harbor spawn,
+	training ring), a pirate camp (west) and the Iron Captain's arena (north)
+	so enemies and the boss can be tested. The full starter island (village,
+	forest, treasure) is Step 9 and will extend BuildIsland().
 
 	If Workspace already contains a Model/Folder named "Map" (e.g. a map built
 	by hand in Studio), nothing is generated and markers are read from it.
@@ -39,7 +39,7 @@ local function part(props: { [string]: any }): Part
 	return p
 end
 
-local function marker(group: string, position: Vector3, parent: Instance)
+local function marker(group: string, position: Vector3, parent: Instance, yaw: number?)
 	local p = part({
 		Name = "Marker_" .. group,
 		Size = Vector3.new(1, 1, 1),
@@ -50,7 +50,135 @@ local function marker(group: string, position: Vector3, parent: Instance)
 		CanTouch = false,
 		Parent = parent,
 	})
+	if yaw then
+		p:SetAttribute("Yaw", yaw) -- facing used by EnemyService (radians)
+	end
 	CollectionService:AddTag(p, "SpawnMarker:" .. group)
+end
+
+-- Pirate camp (west): Deckhands, a Duelist and a Bosun Brute. Far enough from
+-- the training ring that nothing there can aggro on players practising.
+local CAMP_CENTER = Vector3.new(-85, SEA_LEVEL + PLATEAU_HEIGHT - 1, 0)
+
+local function buildCamp(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "PirateCamp"
+	folder.Parent = parent
+	local wood = Color3.fromRGB(104, 74, 50)
+
+	-- Palisade arc on the far (west) side, open towards the island centre.
+	for i = 0, 10 do
+		local angle = math.rad(110 + i * 14)
+		local position = CAMP_CENTER + Vector3.new(math.cos(angle) * 26, 3.5, math.sin(angle) * 26)
+		part({
+			Name = "Stake",
+			Size = Vector3.new(1.4, 8, 1.4),
+			CFrame = CFrame.new(position) * CFrame.Angles(0, -angle, math.rad(8)),
+			Material = Enum.Material.Wood,
+			Color = wood,
+			Parent = folder,
+		})
+	end
+	-- Tents and crates (simple blocks: cover to break line of sight).
+	for _, spec in
+		{
+			{ Vector3.new(-12, 2.5, -14), Vector3.new(10, 5, 8) },
+			{ Vector3.new(10, 2.5, -16), Vector3.new(9, 5, 8) },
+			{ Vector3.new(-16, 1, 10), Vector3.new(3, 2, 3) },
+			{ Vector3.new(14, 1, 12), Vector3.new(3, 2, 3) },
+		}
+	do
+		part({
+			Name = "Cover",
+			Size = spec[2],
+			Position = CAMP_CENTER + spec[1],
+			Material = Enum.Material.Fabric,
+			Color = Color3.fromRGB(150, 128, 96),
+			Parent = folder,
+		})
+	end
+	local fire = part({
+		Name = "Campfire",
+		Size = Vector3.new(2, 1, 2),
+		Position = CAMP_CENTER + Vector3.new(0, 0.5, 0),
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(255, 140, 60),
+		CanCollide = false,
+		CastShadow = false,
+		Parent = folder,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 160, 80)
+	light.Range = 22
+	light.Brightness = 1.5
+	light.Parent = fire
+
+	local faceEast = -math.pi / 2 -- towards the island centre
+	for _, offset in
+		{
+			Vector3.new(10, 3, 8),
+			Vector3.new(-6, 3, 14),
+			Vector3.new(-10, 3, -2),
+			Vector3.new(6, 3, -6),
+			Vector3.new(16, 3, 0),
+		}
+	do
+		marker("Deckhand", CAMP_CENTER + offset, folder, faceEast)
+	end
+	marker("Duelist", CAMP_CENTER + Vector3.new(-2, 3, -18), folder, faceEast)
+	marker("BosunBrute", CAMP_CENTER + Vector3.new(-18, 3, -6), folder, faceEast)
+end
+
+-- The Iron Captain's arena (north). BossService reads the two markers.
+local ARENA_CENTER = Vector3.new(0, SEA_LEVEL + PLATEAU_HEIGHT, -80)
+local ARENA_RADIUS = 34
+
+local function buildArena(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "BossArena"
+	folder.Parent = parent
+
+	part({
+		Name = "Floor",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, ARENA_RADIUS * 2, ARENA_RADIUS * 2),
+		CFrame = CFrame.new(ARENA_CENTER - Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Cobblestone,
+		Color = Color3.fromRGB(88, 86, 84),
+		Parent = folder,
+	})
+	-- Ring of broken pillars, with the entrance gap facing the island (south).
+	for i = 0, 17 do
+		local angle = i / 18 * math.pi * 2
+		local towardsSouth = math.abs(angle - math.pi / 2) < 0.4
+		if not towardsSouth then
+			local height = 7 + (i % 3) * 3
+			part({
+				Name = "Pillar",
+				Size = Vector3.new(3, height, 3),
+				Position = ARENA_CENTER + Vector3.new(
+					math.cos(angle) * (ARENA_RADIUS + 2),
+					height / 2 - 0.5,
+					math.sin(angle) * (ARENA_RADIUS + 2)
+				),
+				Material = Enum.Material.Slate,
+				Color = Color3.fromRGB(70, 72, 78),
+				Parent = folder,
+			})
+		end
+	end
+	-- Rusted anchor centrepiece behind the captain's start point.
+	part({
+		Name = "Anchor",
+		Size = Vector3.new(2, 14, 2),
+		Position = ARENA_CENTER + Vector3.new(0, 6.5, -ARENA_RADIUS + 4),
+		Material = Enum.Material.CorrodedMetal,
+		Color = Color3.fromRGB(110, 70, 50),
+		Parent = folder,
+	})
+
+	marker("BossArenaCenter", ARENA_CENTER + Vector3.new(0, 1, 0), folder)
+	marker("IronCaptain", ARENA_CENTER + Vector3.new(0, 4, -ARENA_RADIUS + 12), folder, math.pi)
 end
 
 local function buildTerrain()
@@ -201,6 +329,8 @@ function MapService:BuildIsland()
 	buildTerrain()
 	buildHarbor(mapFolder)
 	buildTrainingArea(mapFolder)
+	buildCamp(mapFolder)
+	buildArena(mapFolder)
 
 	mapFolder.Parent = workspace
 end

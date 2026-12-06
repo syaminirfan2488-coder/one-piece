@@ -5,7 +5,7 @@ Roblox third-person anime pirate action RPG prototype (codename). Combat-first, 
 > Codename only — pick an original public title before release (see `docs/GDD.md`).
 
 ## Status
-Steps 1–2 complete; a playable combat slice (movement, lock-on, 9 attacks, block/perfect block/counter/dodge, training dummies, HUD, saving) is written and statically verified **but has not yet been run in Roblox Studio**. See `docs/PROGRESS.md`.
+Stages 1–3 complete in code: movement, lock-on, 9 sword attacks, block/perfect block/counter/dodge, training dummies, three pirate enemy types with AI, **The Iron Captain** boss (3 phases, telegraphs, stagger, defeat sequence, validated rewards), HUD and saving. Statically verified (lint, build, 81 unit tests) **but not yet run in Roblox Studio**. See `docs/PROGRESS.md`.
 
 ## Run it
 1. Install the toolchain: [Rokit](https://github.com/rojo-rbx/rokit) then `rokit install` (Rojo, Selene, StyLua).

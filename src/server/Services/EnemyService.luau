@@ -1,29 +1,33 @@
 --[[
 	EnemyService
 	Reusable enemy framework. Every enemy is:
-	  * a rig from NPCFactory,
-	  * a combatant registered with CombatState (same rules as players),
-	  * driven by a Brain function chosen from its archetype,
-	  * respawned at its marker after death.
+	  * a rig from NPCFactory (or an artist template in ServerStorage),
+	  * a combatant registered with CombatState: same rules as players,
+	  * driven by a named Brain (server/AI or registered by another service),
+	  * staggered when its poise breaks, rewarded/respawned after death.
 
-	STEP 2 SCOPE: the framework plus three training archetypes so every combat
-	rule can be tested:
-	  TrainingDummy - passive, high health: combos, launchers, damage numbers
-	  GuardDummy    - always blocks: chip damage, guard break, Heavy
-	  SparringDummy - throws an M1 chain on a timer: block, perfect block,
-	                  counter and dodge practice
+	Data lives in Shared/Config/EnemyConfig. Brains are tables:
+	  { OnSpawn(enemy)?, Tick(enemy, dt), OnThreat(enemy, attackerState, attackId, windup)?,
+	    OnDamaged(enemy, attackerState, result)?, OnDespawn(enemy)? }
+	Built-in brains: Passive / Guard / Sparring (training), Melee (pirates).
+	BossService registers "IronCaptain" and spawns the boss itself.
 
-	Pirate Soldier, Sword Fighter and Elite (patrol, aggro, attack patterns)
-	are Step 7 and plug into the same Archetypes table.
+	All brains tick from ONE loop (not a Heartbeat per enemy).
 
-	All brains are ticked from ONE loop (not a Heartbeat per enemy).
+	Signals:
+	  Spawned(enemy)
+	  Died(enemy, killerState?)      after rewards are due (RewardService listens)
+	  Staggered(enemy, duration)
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local ModelUtil = require(ReplicatedStorage.Shared.Utilities.ModelUtil)
-local Time = require(ReplicatedStorage.Shared.Utilities.Time)
+local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
+local Net = require(ReplicatedStorage.Shared.Utilities.Net)
+local Signal = require(ReplicatedStorage.Shared.Utilities.Signal)
 
+local DummyBrains = require(script.Parent.Parent.AI.DummyBrains)
+local EnemyBrain = require(script.Parent.Parent.AI.EnemyBrain)
 local CombatState = require(script.Parent.Parent.Combat.CombatState)
 local NPCFactory = require(script.Parent.Parent.Utilities.NPCFactory)
 local WeaponBuilder = require(script.Parent.Parent.Utilities.WeaponBuilder)
@@ -31,186 +35,132 @@ local CombatService = require(script.Parent.CombatService)
 local MapService = require(script.Parent.MapService)
 
 local EnemyService = {}
+EnemyService.Spawned = Signal.new()
+EnemyService.Died = Signal.new()
+EnemyService.Staggered = Signal.new()
 
 local BRAIN_TICK = 0.15
+local THREAT_RADIUS = 14 -- enemies within this range of a swing get OnThreat
 
-type Enemy = {
+export type Brain = {
+	OnSpawn: ((enemy: any) -> ())?,
+	Tick: (enemy: any, dt: number) -> (),
+	OnThreat: ((enemy: any, attacker: CombatState.State, attackId: string, windup: number) -> ())?,
+	OnDamaged: ((enemy: any, attacker: CombatState.State, result: string) -> ())?,
+	OnDespawn: ((enemy: any) -> ())?,
+}
+
+export type Enemy = {
 	archetype: string,
+	config: any, -- EnemyConfig.Archetypes entry
 	model: Model,
 	state: CombatState.State,
-	marker: BasePart,
+	home: CFrame,
+	brain: Brain?,
 	memory: { [string]: any },
+	dead: boolean,
 }
 
-type Archetype = {
-	Rig: NPCFactory.RigOptions,
-	Weapon: string?,
-	DamageMultiplier: number?,
-	WindupScale: number?, -- slows this enemy's windups into readable telegraphs
-	RespawnTime: number,
-	Brain: ((self: Enemy, dt: number) -> ())?,
-	OnSpawn: ((self: Enemy) -> ())?,
+export type SpawnOptions = {
+	respawn: boolean?, -- default true: respawn at the same spot after RespawnTime
+	parent: Instance?,
 }
 
+local brains: { [string]: Brain } = {}
 local enemies: { [Model]: Enemy } = {}
 local enemyFolder: Folder
 
-local function nearestPlayerCharacter(position: Vector3, maxDistance: number): Model?
-	local best, bestDistance = nil, maxDistance
-	for model, state in CombatState.All() do
-		if state.isPlayer and CombatState.IsAlive(state) then
-			local distance = (state.root.Position - position).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = model, distance
-			end
-		end
-	end
-	return best
-end
-
-local function face(enemy: Enemy, target: Vector3)
-	local root = enemy.state.root
-	local flat = Vector3.new(target.X, root.Position.Y, target.Z)
-	if (flat - root.Position).Magnitude > 0.1 then
-		root.CFrame = CFrame.lookAt(root.Position, flat)
-	end
-end
-
-local Archetypes: { [string]: Archetype } = {
-	TrainingDummy = {
-		Rig = {
-			Name = "Training Dummy",
-			Title = "Lv. 1",
-			ShirtColor = Color3.fromRGB(160, 130, 90),
-			PantsColor = Color3.fromRGB(120, 95, 65),
-			SkinColor = Color3.fromRGB(190, 160, 115),
-			MaxHealth = 600,
-			WalkSpeed = 0,
-		},
-		RespawnTime = 4,
-		OnSpawn = function(self)
-			self.state.humanoid.AutoRotate = false
-		end,
-	},
-
-	GuardDummy = {
-		Rig = {
-			Name = "Guard Dummy",
-			Title = "Blocks",
-			ShirtColor = Color3.fromRGB(70, 90, 130),
-			PantsColor = Color3.fromRGB(50, 60, 80),
-			SkinColor = Color3.fromRGB(190, 160, 115),
-			MaxHealth = 600,
-			WalkSpeed = 0,
-		},
-		Weapon = "Cutlass",
-		RespawnTime = 4,
-		Brain = function(self)
-			local target = nearestPlayerCharacter(self.state.root.Position, 30)
-			if target then
-				face(self, (target :: any).HumanoidRootPart.Position)
-			end
-			-- Re-raise guard whenever free (after a guard break stun ends).
-			if not self.state.blocking and CombatState.CanAct(self.state) then
-				CombatService:SetBlock(self.state, true)
-			end
-		end,
-	},
-
-	SparringDummy = {
-		Rig = {
-			Name = "Sparring Dummy",
-			Title = "Attacks",
-			ShirtColor = Color3.fromRGB(140, 50, 50),
-			PantsColor = Color3.fromRGB(60, 30, 30),
-			SkinColor = Color3.fromRGB(190, 160, 115),
-			MaxHealth = 600,
-			WalkSpeed = 0,
-		},
-		Weapon = "Cutlass",
-		DamageMultiplier = 0.5,
-		-- ~0.42s swings: slow enough to block, perfect-block or dodge on sight.
-		WindupScale = 3.5,
-		RespawnTime = 4,
-		Brain = function(self)
-			local memory = self.memory
-			local now = Time.now()
-			local target = nearestPlayerCharacter(self.state.root.Position, 11)
-			if not target then
-				memory.chain = 0
-				return
-			end
-			local targetRoot = ModelUtil.getRoot(target)
-			if not targetRoot then
-				return
-			end
-			face(self, targetRoot.Position)
-
-			-- Pattern: pause 2.2s, then a 3-hit chain (telegraphed by the pause).
-			memory.nextChainAt = memory.nextChainAt or now + 2.2
-			memory.chain = memory.chain or 0
-			if memory.chain == 0 and now >= memory.nextChainAt then
-				memory.chain = 3
-			end
-			if memory.chain > 0 and CombatState.CanAct(self.state) then
-				local direction = (targetRoot.Position - self.state.root.Position).Unit
-				if CombatService:RequestAttack(self.state, "M1", direction) then
-					memory.chain -= 1
-					if memory.chain == 0 then
-						memory.nextChainAt = now + 2.2
-					end
-				end
-			end
-		end,
-	},
-}
-
-local function spawnEnemy(archetypeName: string, marker: BasePart)
-	local archetype = Archetypes[archetypeName]
-	local model = NPCFactory.Create(archetype.Rig)
-	if not model then
+local function despawn(enemy: Enemy)
+	if enemies[enemy.model] ~= enemy then
 		return
 	end
-	model:PivotTo(CFrame.new(marker.Position) * CFrame.Angles(0, math.pi, 0))
-	model.Parent = enemyFolder
-	NPCFactory.TakeOwnership(model)
+	enemies[enemy.model] = nil
+	if enemy.brain and enemy.brain.OnDespawn then
+		pcall(enemy.brain.OnDespawn, enemy)
+	end
+	CombatState.Unregister(enemy.model)
+	enemy.model:Destroy()
+end
 
-	if archetype.Weapon then
-		WeaponBuilder.Equip(model, archetype.Weapon)
+function EnemyService:RegisterBrain(name: string, brain: Brain)
+	assert(brains[name] == nil, `[EnemyService] brain {name} registered twice`)
+	brains[name] = brain
+end
+
+function EnemyService:Spawn(archetypeName: string, cframe: CFrame, options: SpawnOptions?): Enemy?
+	local config = EnemyConfig.Archetypes[archetypeName]
+	assert(config, `[EnemyService] unknown archetype {archetypeName}`)
+	local opts = options or {}
+
+	local model = NPCFactory.Create(config.Rig)
+	if not model then
+		return nil
+	end
+	model:SetAttribute("Archetype", archetypeName)
+	model:PivotTo(cframe)
+	model.Parent = opts.parent or enemyFolder
+	NPCFactory.TakeOwnership(model)
+	if config.Weapon then
+		WeaponBuilder.Equip(model, config.Weapon)
 	end
 
 	local state = CombatState.Register(model, nil)
 	if not state then
 		model:Destroy()
-		return
+		return nil
 	end
-	state.damageMultiplier = archetype.DamageMultiplier or 1
-	state.windupScale = archetype.WindupScale or 1
+	state.damageMultiplier = config.DamageMultiplier or 1
+	state.windupScale = config.WindupScale or 1
+	if config.Poise then
+		CombatState.SetPoise(state, config.Poise, config.Poise)
+	end
 
 	local enemy: Enemy = {
 		archetype = archetypeName,
+		config = config,
 		model = model,
 		state = state,
-		marker = marker,
+		home = cframe,
+		brain = brains[config.Brain],
 		memory = {},
+		dead = false,
 	}
+	if config.Brain and not enemy.brain then
+		warn(`[EnemyService] {archetypeName}: brain "{config.Brain}" is not registered`)
+	end
 	enemies[model] = enemy
-	if archetype.OnSpawn then
-		archetype.OnSpawn(enemy)
+	if enemy.brain and enemy.brain.OnSpawn then
+		enemy.brain.OnSpawn(enemy)
 	end
 
 	state.humanoid.Died:Once(function()
-		enemies[model] = nil
-		task.delay(1.5, function()
-			CombatState.Unregister(model)
-			model:Destroy()
-		end)
-		task.delay(archetype.RespawnTime, spawnEnemy, archetypeName, marker)
+		enemy.dead = true
+		local killer = state.lastAttacker and CombatState.Get(state.lastAttacker)
+		self.Died:Fire(enemy, killer)
+		task.delay(config.CorpseTime or EnemyConfig.DefaultCorpseTime, despawn, enemy)
+		if opts.respawn ~= false then
+			task.delay(config.RespawnTime, function()
+				self:Spawn(archetypeName, cframe, opts)
+			end)
+		end
 	end)
+
+	self.Spawned:Fire(enemy)
+	return enemy
 end
 
-function EnemyService:GetEnemy(model: Model): Enemy?
-	return enemies[model]
+-- Removes an enemy immediately without death, rewards or respawn (boss reset).
+function EnemyService:Despawn(enemy: Enemy)
+	enemy.dead = true
+	despawn(enemy)
+end
+
+function EnemyService:GetEnemy(model: Model?): Enemy?
+	return if model then enemies[model] else nil
+end
+
+function EnemyService:All(): { [Model]: Enemy }
+	return enemies
 end
 
 function EnemyService:Init()
@@ -223,12 +173,60 @@ function EnemyService:Init()
 		enemyFolder.Name = "Enemies"
 		enemyFolder.Parent = workspace
 	end
+
+	for name, brain in DummyBrains do
+		self:RegisterBrain(name, brain)
+	end
+	self:RegisterBrain("Melee", EnemyBrain)
+
+	-- Poise broken: stagger (longer than a hit-stun, interrupts everything).
+	CombatService.PoiseBroken:Connect(function(victim)
+		local enemy = enemies[victim.model]
+		if not enemy or enemy.dead then
+			return
+		end
+		local duration = enemy.config.StaggerTime or 1.5
+		CombatService:CancelAttack(victim)
+		CombatState.Stun(victim, duration)
+		Net.VFX:FireAllClients(Net.VFXEvents.Stagger, victim.model, duration)
+		self.Staggered:Fire(enemy, duration)
+	end)
+
+	-- Brains react to player swings near them (block / perfect block / dodge).
+	CombatService.AttackStarted:Connect(function(attacker, attackId, windup)
+		if not attacker.isPlayer then
+			return
+		end
+		local origin = attacker.root.Position
+		for _, enemy in enemies do
+			local brain = enemy.brain
+			if
+				brain
+				and brain.OnThreat
+				and not enemy.dead
+				and (enemy.state.root.Position - origin).Magnitude <= THREAT_RADIUS
+			then
+				task.spawn(brain.OnThreat, enemy, attacker, attackId, windup)
+			end
+		end
+	end)
+
+	CombatService.HitResolved:Connect(function(attacker, victim, _, result)
+		local enemy = enemies[victim.model]
+		if enemy and enemy.brain and enemy.brain.OnDamaged and not enemy.dead then
+			task.spawn(enemy.brain.OnDamaged, enemy, attacker, result)
+		end
+	end)
 end
 
 function EnemyService:Start()
-	for archetypeName in Archetypes do
-		for _, marker in MapService:GetMarkers(archetypeName) do
-			task.spawn(spawnEnemy, archetypeName, marker)
+	for archetypeName, config in EnemyConfig.Archetypes do
+		if not config.Boss then
+			for _, marker in MapService:GetMarkers(archetypeName) do
+				local cframe = CFrame.new(marker.Position)
+					* CFrame.Angles(0, marker:GetAttribute("Yaw") or math.pi, 0)
+				task.spawn(self.Spawn, self, archetypeName, cframe)
+			end
 		end
 	end
 
@@ -236,9 +234,9 @@ function EnemyService:Start()
 		while true do
 			local dt = task.wait(BRAIN_TICK)
 			for _, enemy in enemies do
-				local brain = Archetypes[enemy.archetype].Brain
-				if brain and CombatState.IsAlive(enemy.state) then
-					local ok, err = pcall(brain, enemy, dt)
+				local brain = enemy.brain
+				if brain and not enemy.dead and CombatState.IsAlive(enemy.state) then
+					local ok, err = pcall(brain.Tick, enemy, dt)
 					if not ok then
 						warn(`[EnemyService] {enemy.model.Name} brain error: {err}`)
 					end

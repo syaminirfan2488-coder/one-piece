@@ -19,7 +19,7 @@ local VFXConfig = require(ReplicatedStorage.Shared.Config.VFXConfig)
 local VFXController = {}
 
 local quality = VFXConfig.Quality.High
-local impactPool, slashPool, ringPool, numberPool
+local impactPool, slashPool, ringPool, numberPool, glintPool
 local container: Folder
 local HIDDEN = CFrame.new(0, -10000, 0)
 
@@ -34,6 +34,9 @@ local SLASH_STYLES = {
 	DashStrike = { roll = 0, width = 10 },
 	Heavy = { roll = 75, width = 11, heavy = true },
 	Counter = { roll = 20, width = 11, heavy = true },
+	IC_Cleave1 = { roll = -12, width = 15, heavy = true },
+	IC_Cleave2 = { roll = 192, width = 15, heavy = true },
+	IC_Cleave3 = { roll = 80, width = 17, heavy = true },
 }
 
 local function count(n: number): number
@@ -249,6 +252,38 @@ function VFXController:Trail(model: Model?, duration: number)
 	end)
 end
 
+-- Warning glint on an enemy's weapon (or head) during a readable windup.
+-- Gold = can be blocked / parried. Red = guard break: dodge it.
+function VFXController:Glint(model: Model, unblockable: boolean?)
+	local weapon = model:FindFirstChild("Weapon")
+	local anchor = (weapon and weapon:FindFirstChild("Blade")) or model:FindFirstChild("Head")
+	if not anchor or not anchor:IsA("BasePart") then
+		return
+	end
+	local glint = glintPool:Get()
+	glint.Color = if unblockable then Color3.fromRGB(255, 60, 50) else Color3.fromRGB(255, 226, 140)
+	glint.Size = Vector3.new(0.3, 0.3, 0.3)
+	glint.Transparency = 0
+	glint.CFrame = anchor.CFrame
+	local tween =
+		TweenService:Create(glint, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(2.4, 2.4, 2.4),
+			Transparency = 1,
+		})
+	tween:Play()
+	tween.Completed:Once(function()
+		glint.CFrame = HIDDEN
+		glintPool:Release(glint)
+	end)
+end
+
+-- Ground shockwave where a shaped attack landed.
+function VFXController:Shockwave(position: Vector3, radius: number, color: Color3?)
+	self:Ring(position + Vector3.new(0, 0.3, 0), radius * 2, color or VFXConfig.HeavySlashColor)
+	self:Dust(position, 10)
+	self:Impact(position + Vector3.new(0, 1, 0), color or VFXConfig.HeavySlashColor, 1.5)
+end
+
 function VFXController:GetShakeScale(): number
 	return quality.Shake
 end
@@ -272,6 +307,9 @@ function VFXController:Init()
 		return newEffectPart("Ring", Enum.PartType.Cylinder)
 	end, nil, 4)
 	numberPool = Pool.new(newDamageNumber, nil, VFXConfig.DamageNumberPoolSize)
+	glintPool = Pool.new(function()
+		return newEffectPart("Glint", Enum.PartType.Ball)
+	end, nil, 4)
 end
 
 function VFXController:Start() end

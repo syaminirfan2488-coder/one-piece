@@ -88,7 +88,7 @@ Original water/storm power. All four skills validated server-side (energy, coold
 | **Duelist** (advanced sword fighter) | 160 | Strafes, perfect-blocks on a timer, dodges backwards after being hit twice. |
 | **Bosun Brute** (elite) | 400 | Poise 60, heavy guard-breaking overhead, charge. Telegraphs with a red glint. |
 
-Framework already in place: archetype table → rig → combatant → brain (single tick loop) → respawn. Training dummies (passive, blocking, sparring) are the first archetypes.
+Implemented in Stage 3 (`docs/ENEMIES_AND_BOSS.md` has the exact behaviour). Differences from the plan above: Deckhands patrol individually (not in pairs); the Duelist perfect-blocks reactively (35 %) instead of on a timer; the Brute has no charge yet — its guard-breaking Heavy carries the red glint.
 
 ## 7. Boss — **The Iron Captain** (Step 8)
 Huge armoured pirate (≈1.8× scale) with a cleaver-anchor (`IronCleaver`). Intro: arena gate slams, camera pans to him stepping off his ship, name card.
@@ -99,7 +99,7 @@ Huge armoured pirate (≈1.8× scale) with a cleaver-anchor (`IronCleaver`). Int
 | 2 (66–33 %) | Faster combos, 2-slam chains with wider shockwaves, charge → slam follow-up, poise up |
 | 3 (<33 %) | Cinematic transition (armour cracks, roar, arena floods ankle-deep) · ultimate **Anchorfall**: leaps, 3 anchor impacts telegraphed in sequence · enrage |
 
-Stagger meter: depleting poise staggers him for 2.5 s (counter opportunity). Defeat animation → reward screen (EXP, coins, contribution %). Fairness rules: every attack ≥0.5 s telegraph, no unblockable without a dodge window, no off-screen attacks.
+Stagger meter: depleting poise staggers him for 2.5 s (counter opportunity). *Stage 3 implements all three phases and their attacks; the gate slam, ship entrance, armour crack and arena flooding set pieces are not built yet.* Defeat animation → reward screen (EXP, coins, contribution %). Fairness rules: every attack ≥0.5 s telegraph, no unblockable without a dodge window, no off-screen attacks.
 
 ## 8. Quest — *The First Voyage* (Step 10)
 1. Talk to **Harbor Master Wren** → 2. Defeat 5 Deckhands → 3. Find the hidden chest (cliff cave behind the waterfall) → 4. Enter the boss arena → 5. Defeat the Iron Captain → 6. Return to Wren → 7. Reward: 600 EXP, 500 coins, **Tidecaller** unlocked.

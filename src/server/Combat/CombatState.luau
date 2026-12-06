@@ -10,6 +10,8 @@
 	  CounterUntil  number    server timestamp; counter attack available
 	  BusyUntil     number    server timestamp; attacking/recovering
 	  InCombatUntil number    server timestamp; combat stance / no regen
+	  Poise/MaxPoise number   NPC hyper-armour (only on armoured enemies/boss)
+	  Invulnerable  boolean   boss intro / phase transition: hits are ignored
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -50,7 +52,9 @@ export type State = {
 	damageMultiplier: number,
 	windupScale: number, -- >1 slows windups (NPC telegraphs); clients are told the real windup
 	queuedAttack: { input: string, aim: Vector3? }?, -- one attack waiting out network jitter
-	poise: number?, -- NPC/boss hyper-armour (Step 7/8)
+	poise: number?, -- NPC/boss hyper-armour; nil = none
+	maxPoise: number?,
+	invulnerable: boolean, -- scripted invulnerability (boss intro / phase transition)
 	damageBy: { [any]: number }, -- attribution for shared rewards
 	lastAttacker: Model?,
 }
@@ -99,6 +103,8 @@ function CombatState.Register(model: Model, player: Player?): State?
 		windupScale = 1,
 		queuedAttack = nil,
 		poise = nil,
+		maxPoise = nil,
+		invulnerable = false,
 		damageBy = {},
 		lastAttacker = nil,
 	}
@@ -217,6 +223,21 @@ end
 function CombatState.SetGuard(state: State, value: number)
 	state.guard = math.clamp(value, 0, CombatConfig.Block.MaxGuard)
 	state.model:SetAttribute("Guard", math.floor(state.guard + 0.5))
+end
+
+-- Gives (or removes, with nil) hyper-armour. Replicated for the boss poise bar.
+function CombatState.SetPoise(state: State, value: number?, max: number?)
+	if max ~= nil then
+		state.maxPoise = max
+		state.model:SetAttribute("MaxPoise", max)
+	end
+	state.poise = if value ~= nil and state.maxPoise then math.clamp(value, 0, state.maxPoise) else value
+	state.model:SetAttribute("Poise", if state.poise then math.floor(state.poise + 0.5) else nil)
+end
+
+function CombatState.SetInvulnerable(state: State, invulnerable: boolean)
+	state.invulnerable = invulnerable
+	state.model:SetAttribute("Invulnerable", invulnerable)
 end
 
 function CombatState.TagCombat(state: State)

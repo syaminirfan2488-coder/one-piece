@@ -40,6 +40,14 @@ Two ways to run the game. **Option A needs nothing but Roblox Studio.**
 | Dodge | **Q** through its swing | "MISS" |
 | Lock-on | **T** | Gold outline, camera frames you and the target |
 
+## Fight enemies and the boss (Stage 3)
+| Where | What | Tips |
+|---|---|---|
+| **Pirate camp** — from the training ring, head west (left when facing inland from the pier) | 5 Deckhands, 1 Duelist, 1 Bosun Brute | Gold glint = block or parry; **red** glint = guard break, dodge it. The Brute ignores flinching until its poise breaks. |
+| **Boss arena** — north of the ring, stone circle | **The Iron Captain** | Red ground markers fill in, then hit: get out before the fill reaches the edge. Break his poise (thin gold bar) to stagger him. |
+
+Full details and tuning: `docs/ENEMIES_AND_BOSS.md`. To make the boss easier while testing, raise `WindupScale` in `BossConfig.Phases` or lower `IronCaptain.Rig.MaxHealth` in `EnemyConfig`.
+
 **Test with lag** (checks the network fairness features): **File → Studio Settings → Network → Incoming Replication Lag = 0.1** → Play. Perfect blocks and dodges should still work when your timing is right on screen. Set it back to 0 afterwards.
 
 **Test multiplayer**: **Test** tab → Clients and Servers → **2 Players** → **Start**.
@@ -56,6 +64,8 @@ All combat numbers: `src/shared/Config/CombatConfig.luau` (with Rojo, save the f
 | "This game needs R15 avatars" | Game Settings → Avatar → R15 (step 5). |
 | No dummies in the ring + `[NPCFactory] could not build rig` | Rig creation failed in your environment. Put any R15 rig named `Training Dummy` in `ServerStorage.Assets.EnemyModels`, or send the error. |
 | Kicked: "save data could not be loaded safely" | DataStore outage or API access off in a published place. Rejoin; check step 8. Nothing was overwritten. |
+| No enemies at the camp / `[EnemyService] ... brain error` | Copy the red/orange text and send it. |
+| `[BossService] no BossArenaCenter / IronCaptain markers` | You use a hand-built `Map` without the boss markers. Tag a part `SpawnMarker:BossArenaCenter` and one `SpawnMarker:IronCaptain`, or delete the Map. |
 | Island missing, flat grey plate | Something named `Map` already exists in Workspace (the generator then assumes a hand-built map). Delete it. |
 | Attacks feel unresponsive | Make sure nothing else is bound to LMB/R/F/Q; check the Output for `[AntiExploit]` warnings. |
 | Pressing Shift toggles a lock cursor | Shift-lock option is disabled by the project; if you built your own place, set StarterPlayer → EnableMouseLockOption = false. |

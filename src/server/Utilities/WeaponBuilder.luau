@@ -142,6 +142,11 @@ function WeaponBuilder.Equip(character: Model, weaponName: string): Model?
 	local weapon = build(weaponName)
 	weapon.Name = "Weapon"
 	weapon:SetAttribute("WeaponId", weaponName)
+	-- Scaled rigs (Bosun Brute, Iron Captain) hold a weapon scaled to match.
+	local scale = character:GetScale()
+	if scale ~= 1 then
+		weapon:ScaleTo(scale)
+	end
 
 	local grip = hand:FindFirstChild("RightGripAttachment")
 	local gripCFrame = if grip and grip:IsA("Attachment")

@@ -22,6 +22,7 @@ local RunService = game:GetService("RunService")
 
 local AttackResolver = require(ReplicatedStorage.Shared.Combat.AttackResolver)
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local ModelUtil = require(ReplicatedStorage.Shared.Utilities.ModelUtil)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Physics = require(ReplicatedStorage.Shared.Combat.Physics)
@@ -259,6 +260,54 @@ handlers[VFX.Attack] = function(attacker: Model?, attackId: string, windup: numb
 		return -- our own attacks were already predicted
 	end
 	playAttackPresentation(attacker, attackId, windup)
+	-- Enemy telegraph: a glint at the start of every readable windup.
+	-- Gold = blockable, red = guard break (dodge it).
+	if
+		type(windup) == "number"
+		and windup >= EnemyConfig.GlintThreshold
+		and Players:GetPlayerFromCharacter(attacker) == nil
+	then
+		local attack = AttackResolver.get(attackId)
+		VFXController:Glint(attacker, attack ~= nil and attack.GuardBreak == true)
+	end
+end
+
+handlers[VFX.Stagger] = function(model: Model?, duration: number)
+	local root = ModelUtil.getRoot(model)
+	if not model or not root then
+		return
+	end
+	AnimationController:Play(model, "Stagger")
+	VFXController:Ring(root.Position, 16, Theme.GoldBright)
+	VFXController:DamageNumber(root.Position + Vector3.new(0, 2, 0), "STAGGER", Theme.GoldBright, true)
+	AudioController:Play("Finisher", root.Position)
+	local mine = myCharacter()
+	local myRoot = ModelUtil.getRoot(mine)
+	if myRoot and (myRoot.Position - root.Position).Magnitude < 40 then
+		CameraController:AddTrauma(0.35)
+		UIController:Notify(
+			`{model.Name} is staggered! ({string.format("%.1f", duration or 0)}s)`,
+			Theme.GoldBright
+		)
+	end
+end
+
+handlers[VFX.Shockwave] = function(position: Vector3, radius: number, attackId: string)
+	if typeof(position) ~= "Vector3" or type(radius) ~= "number" then
+		return
+	end
+	local roar = attackId == "Roar"
+	VFXController:Shockwave(position, radius, if roar then Theme.GoldBright else nil)
+	if not roar then
+		AudioController:Play("Heavy", position)
+	end
+	local myRoot = ModelUtil.getRoot(myCharacter())
+	if myRoot then
+		local distance = (myRoot.Position - position).Magnitude
+		if distance < radius * 3 then
+			CameraController:AddTrauma(math.clamp(0.55 - distance / (radius * 6), 0.1, 0.55))
+		end
+	end
 end
 
 handlers[VFX.Hit] = function(
@@ -404,7 +453,9 @@ end
 handlers[VFX.Dodged] = function(_attacker: Model?, victim: Model?)
 	local root = ModelUtil.getRoot(victim)
 	if root then
-		VFXController:DamageNumber(root.Position, "MISS", Theme.DamageColors.Dodged)
+		-- Boss intro / phase change: hits are ignored, say so instead of "MISS".
+		local text = if victim and victim:GetAttribute("Invulnerable") == true then "IMMUNE" else "MISS"
+		VFXController:DamageNumber(root.Position, text, Theme.DamageColors.Dodged)
 	end
 end
 

@@ -7,6 +7,8 @@
 	    player and target over the shoulder, highlights the target.
 	  * FOV: sprint widening and short impact punches.
 	  * Landing dip.
+	  * Focus: briefly turns the view towards a point of interest (boss intro,
+	    phase change, defeat) without ever taking control from the player.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -44,6 +46,9 @@ local lockTarget: Model? = nil
 local lockHighlight: Highlight? = nil
 local lockReticle: BillboardGui? = nil
 local lockCFrame: CFrame? = nil
+
+local focusTarget: Model? = nil
+local focusStart, focusEnd = 0, 0
 
 local function noise(seed: number, t: number): number
 	return math.noise(seed, t * 18) -- -1..1
@@ -232,6 +237,32 @@ local function updateLock(dt: number)
 	camera.CFrame = lockCFrame :: CFrame
 end
 
+-- Eases the view towards `target` for `duration` seconds (strongest in the
+-- middle). The player can still move and steer; lock-on takes priority.
+function CameraController:Focus(target: Model?, duration: number)
+	focusTarget = target
+	focusStart = os.clock()
+	focusEnd = focusStart + math.max(0.1, duration)
+end
+
+local function updateFocus()
+	local target = focusTarget
+	if not target or lockTarget then
+		return
+	end
+	local now = os.clock()
+	local root = ModelUtil.getRoot(target)
+	if now >= focusEnd or not root then
+		focusTarget = nil
+		return
+	end
+	-- 0 -> 1 -> 0 over the duration (sine bump).
+	local weight = math.sin(math.pi * (now - focusStart) / (focusEnd - focusStart)) * 0.7
+	local from = camera.CFrame.Position
+	local goal = CFrame.lookAt(from, root.Position + Vector3.new(0, 2, 0))
+	camera.CFrame = camera.CFrame:Lerp(goal, weight)
+end
+
 function CameraController:Init()
 	shakeScale = 1
 end
@@ -247,6 +278,7 @@ function CameraController:Start()
 
 	RunService:BindToRenderStep("PGL_CameraPost", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		updateLock(dt)
+		updateFocus()
 
 		-- FOV
 		local targetFov = (if sprinting then SPRINT_FOV else BASE_FOV) + fovPunch

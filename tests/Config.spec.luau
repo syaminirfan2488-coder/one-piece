@@ -15,10 +15,10 @@ describe("GameConfig", function()
 		end
 	end)
 
-	it("keeps unbuilt features switched off", function()
+	it("keeps unbuilt features switched off and built ones on", function()
 		expectEqual(GameConfig.Features.Abilities, false, "Abilities")
 		expectEqual(GameConfig.Features.Quests, false, "Quests")
-		expectEqual(GameConfig.Features.Boss, false, "Boss")
+		expectEqual(GameConfig.Features.Boss, true, "Boss (Stage 3)")
 	end)
 end)
 

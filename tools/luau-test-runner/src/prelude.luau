@@ -14,6 +14,16 @@ Vector3.__index = Vector3
 function Vector3.new(x, y, z)
 	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3)
 end
+Vector3.one = Vector3.new(1, 1, 1)
+Vector3.zero = Vector3.new(0, 0, 0)
+
+Color3 = {}
+function Color3.fromRGB(r, g, b)
+	return { R = r / 255, G = g / 255, B = b / 255 }
+end
+function Color3.new(r, g, b)
+	return { R = r, G = g, B = b }
+end
 
 -- Just enough of `game` for config modules that ask RunService:IsStudio().
 local fakeServices = {
@@ -70,6 +80,10 @@ end
 
 local sharedRoot = setmetatable({ Name = "Shared", __path = __SHARED_ROOT }, Node)
 SHARED = sharedRoot
+-- Pure server modules (server/AI/BossLogic, server/Utilities/RewardCalculator).
+SERVER = setmetatable({ Name = "Server", __path = __SERVER_ROOT }, Node)
+-- Server modules reach shared code through ReplicatedStorage.Shared.
+fakeServices.ReplicatedStorage = { Shared = sharedRoot }
 
 local cache = {}
 local nativeRequire = require

@@ -24,6 +24,7 @@ local ORDER = {
 	"MovementController",
 	"UIController",
 	"CombatController",
+	"EncounterController",
 }
 
 -- Wait for the server, but never forever: warn and continue after the timeout.

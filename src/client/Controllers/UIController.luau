@@ -6,7 +6,8 @@
 	                 action/skill bar (PC/gamepad), combo counter, counter
 	                 prompt, toasts, screen flash
 	  QuestUI        quest tracker (filled by QuestService in Step 10)
-	  BossUI         boss name + health bar (used by BossService in Step 8)
+	  BossUI         boss name, title, health bar with phase markers, poise
+	                 (stagger) bar, phase label; banners; reward screen
 	  MobileControls touch buttons, laid out around Roblox's own jump button
 
 	Everything uses scale/UIScale so it adapts to any resolution and aspect.
@@ -18,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Time = require(ReplicatedStorage.Shared.Utilities.Time)
@@ -412,7 +414,7 @@ local function buildBossBar(gui: ScreenGui)
 		Name = "BossBar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 14),
-		Size = UDim2.fromOffset(540, 40),
+		Size = UDim2.fromOffset(540, 64),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
@@ -431,6 +433,132 @@ local function buildBossBar(gui: ScreenGui)
 	back:FindFirstChildOfClass("UICorner"):Destroy()
 	stroke(Theme.Gold, 1.5, 0.2).Parent = back
 	refs.BossBar, refs.BossFill, refs.BossLag = root, fill, lag
+
+	-- Phase thresholds as gold ticks on the health bar.
+	for _, phase in BossConfig.Phases do
+		if phase.HealthAbove > 0 then
+			create("Frame", {
+				Name = "PhaseTick",
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(phase.HealthAbove, 0),
+				Size = UDim2.new(0, 2, 1, 0),
+				BackgroundColor3 = Theme.GoldBright,
+				BorderSizePixel = 0,
+				ZIndex = 3,
+				Parent = back,
+			})
+		end
+	end
+
+	-- Poise: when it empties the boss staggers.
+	local _, poiseFill =
+		bar(root, "Poise", UDim2.fromOffset(120, 40), UDim2.new(1, -240, 0, 5), Theme.GoldBright)
+	refs.BossPoise = poiseFill
+	refs.BossPhase = label({
+		Text = "",
+		Position = UDim2.fromOffset(0, 47),
+		Size = UDim2.new(0.5, 0, 0, 14),
+		TextSize = 12,
+		Font = Theme.FontBold,
+		TextColor3 = Theme.Gold,
+		Parent = root,
+	})
+	refs.BossTitle = label({
+		Text = "",
+		Position = UDim2.new(0.5, 0, 0, 47),
+		Size = UDim2.new(0.5, 0, 0, 14),
+		TextSize = 12,
+		TextColor3 = Theme.TextDim,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = root,
+	})
+
+	refs.Banner = label({
+		Name = "Banner",
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.3),
+		Size = UDim2.fromOffset(800, 60),
+		TextSize = 44,
+		Font = Theme.FontDisplay,
+		TextColor3 = Theme.GoldBright,
+		TextStrokeTransparency = 0.3,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		Parent = gui,
+	})
+	refs.BannerSub = label({
+		Name = "BannerSub",
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.3, 30),
+		Size = UDim2.fromOffset(800, 24),
+		TextSize = 18,
+		Font = Theme.FontBold,
+		TextStrokeTransparency = 0.5,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		Parent = gui,
+	})
+end
+
+-- Victory / reward panel (boss). Closes on the button or after a while.
+local function buildRewardPanel(gui: ScreenGui)
+	local root = panel({
+		Name = "RewardPanel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(380, 230),
+		Visible = false,
+		Parent = gui,
+	})
+	refs.RewardTitle = label({
+		Text = "VICTORY",
+		Position = UDim2.fromOffset(0, 18),
+		Size = UDim2.new(1, 0, 0, 34),
+		TextSize = 32,
+		Font = Theme.FontDisplay,
+		TextColor3 = Theme.GoldBright,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = root,
+	})
+	refs.RewardName = label({
+		Text = "",
+		Position = UDim2.fromOffset(0, 54),
+		Size = UDim2.new(1, 0, 0, 18),
+		TextSize = 14,
+		TextColor3 = Theme.TextDim,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = root,
+	})
+	refs.RewardLines = label({
+		Text = "",
+		Position = UDim2.fromOffset(0, 84),
+		Size = UDim2.new(1, 0, 0, 80),
+		TextSize = 20,
+		Font = Theme.FontBold,
+		RichText = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = root,
+	})
+	local button = create("TextButton", {
+		Name = "Continue",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.fromOffset(160, 38),
+		BackgroundColor3 = Theme.Gold,
+		Text = "CONTINUE",
+		TextColor3 = Theme.Navy,
+		TextSize = 16,
+		Font = Theme.FontDisplay,
+		AutoButtonColor = true,
+		Parent = root,
+	}, { corner() })
+	button.Activated:Connect(function()
+		root.Visible = false
+	end)
+	refs.RewardPanel = root
 end
 
 local function buildFeedback(gui: ScreenGui)
@@ -838,17 +966,39 @@ function UIController:SetQuest(title: string?, body: string?)
 	refs.QuestBody.Text = body or ""
 end
 
-local bossConnection: RBXScriptConnection? = nil
-function UIController:ShowBoss(model: Model, displayName: string)
+local bossConnections: { RBXScriptConnection } = {}
+local bannerToken, rewardToken = 0, 0
+
+local function clearBossConnections()
+	for _, connection in bossConnections do
+		connection:Disconnect()
+	end
+	table.clear(bossConnections)
+end
+
+function UIController:ShowBoss(model: Model, displayName: string, title: string?)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return
 	end
-	if bossConnection then
-		bossConnection:Disconnect()
-	end
+	clearBossConnections()
 	refs.BossName.Text = string.upper(displayName)
+	refs.BossTitle.Text = title or ""
+	refs.BossPhase.Text = ""
 	refs.BossBar.Visible = true
+
+	local function updatePoise()
+		local poise, maxPoise = model:GetAttribute("Poise"), model:GetAttribute("MaxPoise")
+		local ratio = if type(poise) == "number"
+				and type(maxPoise) == "number"
+				and maxPoise > 0
+			then math.clamp(poise / maxPoise, 0, 1)
+			else 0
+		TweenService:Create(refs.BossPoise, Theme.TweenFast, { Size = UDim2.fromScale(ratio, 1) }):Play()
+	end
+	table.insert(bossConnections, model:GetAttributeChangedSignal("Poise"):Connect(updatePoise))
+	table.insert(bossConnections, model:GetAttributeChangedSignal("MaxPoise"):Connect(updatePoise))
+	updatePoise()
 	local function update()
 		local ratio = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
 		TweenService:Create(refs.BossFill, Theme.TweenFast, { Size = UDim2.fromScale(ratio, 1) }):Play()
@@ -860,16 +1010,73 @@ function UIController:ShowBoss(model: Model, displayName: string)
 			}
 		):Play()
 	end
-	bossConnection = humanoid.HealthChanged:Connect(update)
+	table.insert(bossConnections, humanoid.HealthChanged:Connect(update))
 	update()
 end
 
+function UIController:SetBossPhase(index: number, name: string, total: number?)
+	refs.BossPhase.Text = if total then `{string.upper(name)}  ({index}/{total})` else string.upper(name)
+end
+
 function UIController:HideBoss()
-	if bossConnection then
-		bossConnection:Disconnect()
-		bossConnection = nil
-	end
+	clearBossConnections()
 	refs.BossBar.Visible = false
+end
+
+-- Large centred announcement (boss name, phase change, defeat).
+function UIController:Banner(text: string, subText: string?, color: Color3?, duration: number?)
+	bannerToken += 1
+	local token = bannerToken
+	local banner, sub = refs.Banner, refs.BannerSub
+	banner.Text = text
+	banner.TextColor3 = color or Theme.GoldBright
+	banner.TextTransparency = 1
+	banner.Visible = true
+	sub.Text = subText or ""
+	sub.TextTransparency = 1
+	sub.Visible = subText ~= nil
+	TweenService:Create(banner, Theme.TweenMedium, { TextTransparency = 0 }):Play()
+	TweenService:Create(sub, Theme.TweenMedium, { TextTransparency = 0 }):Play()
+	task.delay(duration or 2.5, function()
+		if token ~= bannerToken then
+			return
+		end
+		TweenService:Create(banner, Theme.TweenMedium, { TextTransparency = 1 }):Play()
+		TweenService:Create(sub, Theme.TweenMedium, { TextTransparency = 1 }):Play()
+		task.wait(0.35)
+		if token == bannerToken then
+			banner.Visible = false
+			sub.Visible = false
+		end
+	end)
+end
+
+export type RewardSummary = { kind: string, name: string, exp: number, coins: number, firstClear: boolean? }
+
+function UIController:ShowReward(summary: RewardSummary)
+	if summary.kind ~= "Boss" then
+		self:Notify(`{summary.name} defeated   +{summary.exp} EXP   +{summary.coins} Coins`, Theme.GoldBright)
+		return
+	end
+	rewardToken += 1
+	local token = rewardToken
+	refs.RewardTitle.Text = "VICTORY"
+	refs.RewardName.Text = `{summary.name} defeated`
+	local lines = {
+		`<font color="#DEB252">+{summary.exp}</font> EXP`,
+		`<font color="#FFD678">+{summary.coins}</font> Coins`,
+	}
+	if summary.firstClear then
+		table.insert(lines, `<font color="#78F0FF">FIRST CLEAR BONUS INCLUDED</font>`)
+	end
+	refs.RewardLines.Text = table.concat(lines, "\n")
+	refs.RewardPanel.Visible = true
+	self:Flash(Theme.Gold, 0.3)
+	task.delay(10, function()
+		if token == rewardToken then
+			refs.RewardPanel.Visible = false
+		end
+	end)
 end
 
 function UIController:Init()
@@ -887,6 +1094,7 @@ function UIController:Init()
 	local bossUI = screenGui("BossUI", 3)
 	attachScale(bossUI)
 	buildBossBar(bossUI)
+	buildRewardPanel(bossUI)
 
 	buildFlash()
 end

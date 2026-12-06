@@ -12,6 +12,7 @@
 	  6. Heavy       - standalone heavy
 ]]
 
+local AttackRegistry = require(script.Parent.AttackRegistry)
 local CombatConfig = require(script.Parent.Parent.Config.CombatConfig)
 local Types = require(script.Parent.Parent.Types)
 
@@ -64,8 +65,9 @@ function AttackResolver.resolve(input: Types.AttackInput, ctx: Types.ResolveCont
 	return nil, ctx.comboIndex
 end
 
+-- Any attack in the game (player, enemy, boss): see AttackRegistry.
 function AttackResolver.get(attackId: string): Types.AttackData?
-	return CombatConfig.Attacks[attackId]
+	return AttackRegistry.get(attackId)
 end
 
 return AttackResolver
