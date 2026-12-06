@@ -61,6 +61,11 @@
         }
       }
     },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
     "Players": {
       "$properties": {
         "RespawnTime": 4,

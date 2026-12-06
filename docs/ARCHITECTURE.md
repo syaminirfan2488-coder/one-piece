@@ -21,8 +21,9 @@
  │      ├ CameraController  │ ◄── "CounterReady" ───── │      └ signals: HitResolved,  │
  │      └ MovementController│                          │                 Killed        │
  │ UIController (HUD)       │ ◄─ VFXEvent (unrel.) ─── │ "Attack"/"Hit"/"Block"/...    │
- │                          │ ◄─ UIEvent ───────────── │ PlayerDataService (LevelUp)   │
- └──────────────────────────┘                          │ EnemyService (brains, 1 loop) │
+ │  ├ UILayout (pure)       │ ◄─ UIEvent ───────────── │ PlayerDataService (LevelUp)   │
+ │  └ TouchController       │                          │ EnemyService (brains, 1 loop) │
+ └──────────────────────────┘                          │ QuestService, BossService ... │
                                                        │ CharacterService, MapService  │
                                                        └───────────────────────────────┘
 ```
@@ -68,9 +69,10 @@ repo/                                   Roblox place
 │  │  ├─ Types.luau
 │  │  ├─ Config/  GameConfig · CombatConfig · PlayerConfig · AbilityConfig · QuestConfig
 │  │  │           EnemyConfig · BossConfig · NPCConfig
-│  │  │           AnimationConfig · SoundConfig · InputConfig · Theme · VFXConfig
+│  │  │           AnimationConfig · SoundConfig · InputConfig · UIConfig · Theme · VFXConfig
 │  │  ├─ Combat/  AttackRegistry · AttackResolver · DefenseResolver · Physics
 │  │  ├─ Quest/   QuestLogic
+│  │  ├─ UI/      UILayout (pure HUD layout maths, see docs/UI.md)
 │  │  └─ Utilities/ Net · Signal · Trove · Pool · RateLimiter · Time · ModelUtil
 │  ├─ server/                     ──►   ServerScriptService.Server
 │  │  ├─ Bootstrap.server.luau
@@ -85,7 +87,7 @@ repo/                                   Roblox place
 │  └─ client/                     ──►   StarterPlayer.StarterPlayerScripts.Client
 │     ├─ Bootstrap.client.luau
 │     ├─ Controllers/ InputController · AnimationController · AudioController
-│     │               VFXController · CameraController · MovementController
+│     │               VFXController · CameraController · MovementController · TouchController
 │     │               UIController · CombatController · EncounterController · QuestController
 │     └─ Animation/ ProceduralPoses
 │                                        ReplicatedStorage.Remotes (5 remotes, project file)
@@ -97,6 +99,7 @@ repo/                                   Roblox place
 │                                        PlayerGui ← MainHUD, QuestUI, BossUI, MobileControls (code-built)
 ├─ tests/        *.spec.luau unit tests (pure logic)
 ├─ tools/luau-test-runner/   runs tests on the real Luau VM outside Studio
+├─ tools/ui-preview/         draws UILayout results to a PNG (layout maths only)
 ├─ tools/lint/   offline Selene std fallback
 ├─ scripts/verify.sh         all checks in one command
 └─ docs/         GDD · ARCHITECTURE · DEVELOPMENT · MILESTONES · TEST_PLAN · PROGRESS · ASSETS

@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local GameConfig = {
 	Codename = "Project Grand Line", -- internal codename; choose an original public title before release
 	Chapter = "The First Voyage",
-	Version = "0.4.0",
+	Version = "0.5.0",
 
 	IsStudio = RunService:IsStudio(),
 

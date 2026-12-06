@@ -5,7 +5,7 @@ Roblox third-person anime pirate action RPG prototype (codename). Combat-first, 
 > Codename only — pick an original public title before release (see `docs/GDD.md`).
 
 ## Status
-Stages 1–4 complete in code: **Saltmere Isle** (harbor, village, training ring, pirate camp, forest with hidden treasure, boss arena), the 7-step quest *The First Voyage* with NPC dialogue and waypoints, movement, lock-on, 9 sword attacks, block/perfect block/counter/dodge, three pirate enemy types with AI, **The Iron Captain** boss (3 phases), HUD, mobile controls and saving. Statically verified (lint, build, 97 unit tests) **but not yet run in Roblox Studio**. See `docs/PROGRESS.md`.
+Stages 1–5 complete in code: **Saltmere Isle** (harbor, village, training ring, pirate camp, forest with hidden treasure, boss arena), the 7-step quest *The First Voyage* with NPC dialogue and waypoints, movement, lock-on, 9 sword attacks, block/perfect block/counter/dodge, three pirate enemy types with AI, **The Iron Captain** boss (3 phases), a responsive HUD for PC, gamepad and touch (virtual joystick, touch button cluster, layouts tested at 34 screen sizes) and saving. Statically verified (lint, build, 140 unit tests) **but not yet run in Roblox Studio**. See `docs/PROGRESS.md`.
 
 ## Run it
 1. Install the toolchain: [Rokit](https://github.com/rojo-rbx/rokit) then `rokit install` (Rojo, Selene, StyLua).
@@ -18,14 +18,16 @@ Stages 1–4 complete in code: **Saltmere Isle** (harbor, village, training ring
 ## Controls
 | Action | PC | Gamepad | Touch |
 |---|---|---|---|
+| Move | WASD | Left stick | Joystick (touch anywhere bottom-left) |
+| Jump | Space | A | JUMP |
 | Attack (hold to chain) | LMB | R2 | ATTACK |
 | Heavy / Launcher (mid-chain) | R | Y | HEAVY |
 | Block (tap on impact = perfect block) | F (hold) | L2 | BLOCK |
 | Dodge (then attack = Dash Strike) | Q | B | DODGE |
-| Sprint / Walk | Shift / Ctrl | L3 | RUN (toggle) |
+| Sprint / Walk | Shift / Ctrl | L3 | push the joystick to its rim |
 | Lock-on | T or MMB | R3 | LOCK |
 | Air Slam | attack while airborne | | |
-| Skills (Step 5) | Z X C V | D-pad | Z X C V |
+| Skills (unlocked by the quest) | Z X C V | D-pad | 1 2 3 4 |
 
 ## Checks
 ```bash
@@ -33,4 +35,4 @@ scripts/verify.sh   # format, lint, build, unit tests - must pass before every c
 ```
 
 ## Docs
-`docs/SETUP.md` (exact setup steps) · `docs/COMBAT.md` (combat framework) · `docs/DEVELOPMENT.md` (workflow, conventions) · `docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/PROGRESS.md` (log — start here when resuming).
+`docs/SETUP.md` (exact setup steps) · `docs/UI.md` (HUD + touch controls) · `docs/COMBAT.md` (combat framework) · `docs/DEVELOPMENT.md` (workflow, conventions) · `docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/PROGRESS.md` (log — start here when resuming).

@@ -88,9 +88,18 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 ## 3. Mobile (Studio device emulator + one real phone)
 | ID | Check | Expected |
 |---|---|---|
-| 3.1 | iPhone SE / 14 / iPad emulation | Buttons ring the jump button, none overlap it or each other (min gap 7 px on phone — verified numerically), nothing off-screen, HUD scaled (UIScale ≥ 0.62). |
+| 3.1 | iPhone SE / 14 / iPad emulation | Layout as in `docs/UI.md`: no Roblox thumbstick/jump visible, no overlaps, nothing under the notch, no `[UILayout]` warnings in Output (layout maths verified by `tests/UILayout.spec.luau`; this checks the real render). |
 | 3.2 | Hold ATTACK | Chain continues. |
-| 3.3 | Hold BLOCK, tap DODGE, RUN toggle, LOCK | Same behaviour as PC. |
+| 3.3 | Hold BLOCK, tap DODGE, LOCK, JUMP | Same behaviour as PC. LOCK turns gold while locked on. |
+| 3.5 | Touch anywhere in the bottom-left zone and drag | Stick appears under the thumb (not offset — check on a notched phone), character moves camera-relative, camera does not rotate. Release: character stops, stick fades back home. |
+| 3.6 | Push the stick to its rim | Sprint (FOV widens, rim turns bright gold); easing off slows to a run. |
+| 3.7 | Drag the camera with the right thumb while moving | Camera turns; buttons still respond (multi-touch). |
+| 3.8 | Slide a finger off BLOCK and lift | Block releases (no stuck button). |
+| 3.9 | Skills before/after the quest | 1–4 dim with "LOCKED" before; normal after Tidecaller is earned. |
+| 3.10 | Rotate the phone / resize the emulator / Studio window | Layout re-flows immediately, no overlaps. |
+| 3.11 | Touch laptop: use keyboard, then touch, then keyboard | Controls swap each time; WASD works again after touching. |
+| 3.12 | Gamepad | Action bar hints change to B / Y / D-pad. |
+| 3.13 | Boss fight on a phone | Boss bar in the centre column, readable; banner/reward panel never cover buttons; CONTINUE tappable. |
 | 3.4 | Particle load | VFX quality "Low" auto-selected; dense fight stays ≥ 50 FPS on a mid-range phone (MicroProfiler). |
 
 ## 4. Multiplayer (Studio → Test → 2–3 players)

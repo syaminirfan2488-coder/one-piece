@@ -62,7 +62,7 @@ Full details and tuning: `docs/ENEMIES_AND_BOSS.md`. To make the boss easier whi
 
 **Test multiplayer**: **Test** tab → Clients and Servers → **2 Players** → **Start**.
 
-**Test mobile**: **Test** tab → **Device** → pick a phone → Play. Or publish (step 8) and open the game from the Roblox app on your phone (Profile → Creations).
+**Test mobile**: **Test** tab → **Device** → pick a phone (try iPhone SE, a notched iPhone and an iPad) → Play. Move with the joystick by touching anywhere in the bottom-left area; push it to the rim to sprint. Buttons sit bottom-right (ATTACK is the big one). If anything overlaps, the Output shows a `[UILayout]` warning naming it. Layout details: `docs/UI.md`. Or publish (step 8) and open the game from the Roblox app on your phone (Profile → Creations).
 
 ## Tuning
 All combat numbers: `src/shared/Config/CombatConfig.luau` (with Rojo, save the file and press Play again). Turn on `Debug.ShowHitboxes = true` to see every hitbox as a red box. See `docs/COMBAT.md` for what each value does.
@@ -81,4 +81,7 @@ All combat numbers: `src/shared/Config/CombatConfig.luau` (with Rojo, save the f
 | Startup warning `[MapService] over mobile budget` | Too many parts/lights were added; see `docs/ISLAND_AND_QUEST.md`. |
 | Island missing, flat grey plate | Something named `Map` already exists in Workspace (the generator then assumes a hand-built map). Delete it. |
 | Attacks feel unresponsive | Make sure nothing else is bound to LMB/R/F/Q; check the Output for `[AntiExploit]` warnings. |
+| Phone shows Roblox's own thumbstick and jump instead of ours, and Output says `[TouchController] PlayerModule unavailable` | A custom/forked PlayerModule is in StarterPlayerScripts. Remove it, or set `UIConfig.CustomJoystick = false` to keep Roblox's controls on purpose. |
+| `[UILayout] ... overlaps ...` warning in Studio | The screen size hit a layout case the tests don't cover. Copy the warning (it names the size) and send it. |
+| On a phone the stick appears offset from your thumb | Report the device model: the safe-area/inset assumption in `TouchController` needs adjusting (see `docs/UI.md`). |
 | Pressing Shift toggles a lock cursor | Shift-lock option is disabled by the project; if you built your own place, set StarterPlayer → EnableMouseLockOption = false. |

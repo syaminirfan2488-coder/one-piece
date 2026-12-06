@@ -22,6 +22,7 @@ local ORDER = {
 	"VFXController",
 	"CameraController",
 	"MovementController",
+	"TouchController",
 	"UIController",
 	"CombatController",
 	"EncounterController",

@@ -235,3 +235,73 @@ The new layout tests caught two real errors during the stage, and both were fixe
 - **No early chest.** The chest can't be opened before step 4, and reports a lock instead.
 
 **9. Next task.** Playtest in Studio and on a phone (SETUP "Play the quest" + TEST_PLAN §2d). Then Step 5b: the Tidecaller skills, unlocked by this quest.
+
+## Entry 6 — Stage 5: responsive PC and mobile interface
+
+**1. Objective.** A complete responsive interface for PC and mobile:
+- a virtual joystick;
+- attack, dodge, block, skill and lock-on controls;
+- health, energy and EXP;
+- the quest tracker and boss health bar;
+- checked across screen sizes, with no overlapping controls.
+
+**2. Files created.**
+- Shared: `UI/UILayout` (pure layout maths), `Config/UIConfig`.
+- Client: `Controllers/TouchController` (virtual joystick, touch button cluster).
+- Tests: `UILayout.spec` (43 tests).
+- Tools: `tools/ui-preview/` (`preview.sh`, `dump.luau`, `render.js`).
+- Docs: `docs/UI.md`.
+
+**3. Files modified.**
+- `UIController`: every panel is placed from the layout, each with its own UIScale; the old per-ScreenGui scale and the jump-button-relative mobile buttons are removed.
+  - Boss poise bar, banner and toasts now fit any width.
+  - Toasts are capped to the room available.
+  - Combo "pop" is on an inner frame.
+  - Action bar key hints follow keyboard or gamepad.
+  - Layout warnings appear in Studio.
+- `Bootstrap.client`: `TouchController` added to ORDER.
+- `default.project.json`: `StarterGui.ScreenOrientation = LandscapeSensor`.
+- `GameConfig`: v0.5.0.
+- `.gitignore`: `ui-preview.png`.
+- Docs: README (controls table), MILESTONES (S5), TEST_PLAN §3 (3.5–3.13), SETUP, ARCHITECTURE.
+
+**4. Technical implementation.** See `docs/UI.md`.
+- **One pure function decides placement.** `UILayout.compute(w, h, platform)` returns placement; `validate` states the rules, which are no overlaps, on-screen, ≥ 44 px touch targets and joystick fit. Both the tests and Studio (as warnings) run `validate`.
+- **Touch layout.**
+  - Left column: player panel and quest tracker.
+  - Joystick zone below the left column.
+  - ATTACK in the bottom-right, with two rings of buttons around it (HEAVY/BLOCK/DODGE, then skills 1–4, LOCK and JUMP).
+  - Centre column for the boss bar, dialogue, toasts, guard, counter prompt, banners and rewards.
+  - The button cluster is scaled separately (0.8–1.25) to the largest size that leaves the centre column ≥ 200 px.
+- **Joystick.**
+  - It is dynamic: it appears under the thumb, inside the zone.
+  - It has a dead zone, and sprints when pushed to the rim (with hysteresis), using the existing `Sprint` action. That replaces the old RUN toggle button.
+  - It is camera-relative through `Humanoid:Move(v, true)`.
+  - Roblox's ControlModule is disabled only while touch is the active input, and is re-enabled for keyboard and gamepad.
+  - Fallback: Roblox's default controls if the PlayerModule can't be reached.
+- **Buttons.** They press and release the same InputController actions as the keys, so combat code is unchanged.
+  - A finger sliding off a button still releases it.
+  - LOCK is lit while locked on.
+  - Skills show LOCKED until `PowerUnlocked`.
+
+**5. Dependencies.** No new runtime dependencies. The preview tool uses the preinstalled Node + Playwright, development only.
+
+**6. Tests executed (cloud, no Studio).** `scripts/verify.sh`:
+- StyLua ✅
+- Selene ✅ 0 errors, 0 warnings
+- Rojo build ✅
+- Unit tests ✅ **140/140** (43 new). The new tests cover 14 touch sizes (iPhone SE to iPad Pro, notch and raw variants) and 10 desktop sizes (800×600 to 3440×1440) × keyboard/gamepad.
+
+Layout preview rendered with Playwright for 10 sizes. It checks the layout maths, not Roblox rendering. The first test run caught one real problem: the centre column on the iPhone SE was 190 px. The button cluster now also shrinks for width.
+
+**7. Not yet verified — requires Studio and a phone.** TEST_PLAN §3 (3.1–3.13). **No Studio runtime test and no device test have been executed.** Nothing here has been seen rendered by Roblox, touched on a real screen, or measured for feel.
+
+**8. Remaining problems / risks.**
+- **Coordinate spaces.** The joystick assumes touch positions and ScreenGui positions share an inset space. If the stick appears offset on a notched phone, adjust `beginStick`/`updateStick`.
+- **ControlModule disable.** Expected to hide the default thumbstick and jump on all devices, but unconfirmed. Re-enable on keyboard input (touch laptops) is unconfirmed too.
+- **Small text.** At HUD scale 0.62, the smallest labels are about 7 px. A compact phone variant of the player panel may be needed.
+- **Fallback overlap.** In fallback mode, Roblox's jump button overlaps our ATTACK.
+- **Height reservations.** The quest tracker and dialogue grow with text, and their reserved heights (110 and 130 base px) assume today's text lengths.
+- **Not built.** No settings menu (HUD scale slider, left-handed layout, button editor). Skills are still placeholders until Step 5b.
+
+**9. Next task.** Playtest on Studio's device emulator and a real phone (TEST_PLAN §3). Then Step 5b: the Tidecaller skills, which plug into the existing skill buttons and cooldown overlays.

@@ -8,24 +8,31 @@
 	  QuestUI        quest tracker (stage n/N + objective), NPC dialogue box
 	  BossUI         boss name, title, health bar with phase markers, poise
 	                 (stagger) bar, phase label; banners; reward screen
-	  MobileControls touch buttons, laid out around Roblox's own jump button
+	  MobileControls virtual joystick + touch buttons (TouchController)
 
-	Everything uses scale/UIScale so it adapts to any resolution and aspect.
+	Where everything goes is decided by Shared/UI/UILayout from the safe-area
+	size and input platform; this file builds the widgets and applies the
+	layout whenever the screen size or platform changes. Each panel carries
+	its own UIScale, so text and bars scale with the screen while panels stay
+	clear of each other and of the touch controls (tests/UILayout.spec.luau).
 	Visual language: dark navy panels, gold accents (Shared/Config/Theme).
 ]]
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Time = require(ReplicatedStorage.Shared.Utilities.Time)
+local UIConfig = require(ReplicatedStorage.Shared.Config.UIConfig)
+local UILayout = require(ReplicatedStorage.Shared.UI.UILayout)
 
 local InputController = require(script.Parent.InputController)
-local MovementController = require(script.Parent.MovementController)
+local TouchController = require(script.Parent.TouchController)
 
 local UIController = {}
 
@@ -37,6 +44,15 @@ local refs: { [string]: any } = {}
 local cooldownWidgets: { [string]: { { overlay: Frame, label: TextLabel } } } = {}
 local cooldownTokens: { [string]: number } = {}
 local comboCount, comboToken = 0, 0
+local toastOrder = 0
+
+-- Panels positioned by UILayout. "fixed" panels keep their base size and
+-- scale to fit their rect; "flex" panels take the rect's width (and height,
+-- unless auto-sized) at the HUD scale.
+type Placed = { frame: GuiObject, scale: UIScale, mode: string, autoHeight: boolean }
+local placed: { [string]: Placed } = {}
+local currentLayout: UILayout.Layout? = nil
+local reportedSizes: { [string]: boolean } = {}
 
 -- Tiny element builder ----------------------------------------------------
 
@@ -142,14 +158,14 @@ local function screenGui(name: string, order: number): ScreenGui
 	})
 end
 
-local function attachScale(gui: ScreenGui)
-	local scale = create("UIScale", { Parent = gui })
-	local function update()
-		local size = camera.ViewportSize
-		scale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.62, 1.3)
-	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
-	update()
+local function place(name: string, frame: GuiObject, mode: string)
+	frame.AnchorPoint = Vector2.zero
+	placed[name] = {
+		frame = frame,
+		scale = create("UIScale", { Parent = frame }),
+		mode = mode,
+		autoHeight = frame.AutomaticSize == Enum.AutomaticSize.Y,
+	}
 end
 
 -- Player panel -------------------------------------------------------------
@@ -157,10 +173,10 @@ end
 local function buildPlayerPanel(gui: ScreenGui)
 	local root = panel({
 		Name = "PlayerPanel",
-		Position = UDim2.fromOffset(16, 12),
 		Size = UDim2.fromOffset(318, 96),
 		Parent = gui,
 	})
+	place("PlayerPanel", root, "fixed")
 
 	local badge = create("Frame", {
 		Name = "LevelBadge",
@@ -247,13 +263,12 @@ end
 local function buildGuardMeter(gui: ScreenGui)
 	local holder = create("Frame", {
 		Name = "Guard",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -150),
 		Size = UDim2.fromOffset(180, 22),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
 	})
+	place("Guard", holder, "flex")
 	label({
 		Text = "GUARD",
 		Size = UDim2.new(1, 0, 0, 12),
@@ -293,9 +308,9 @@ local function actionSlot(
 		TextColor3 = if locked then Theme.TextDim else Theme.Text,
 		Parent = slot,
 	})
-	label({
+	refs["Key" .. action] = label({
 		Text = key,
-		Size = UDim2.fromOffset(18, 16),
+		Size = UDim2.fromOffset(40, 16),
 		Position = UDim2.fromOffset(4, 2),
 		TextSize = 12,
 		Font = Theme.FontBold,
@@ -341,8 +356,6 @@ end
 local function buildActionBar(gui: ScreenGui)
 	local holder = create("Frame", {
 		Name = "ActionBar",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -16),
 		Size = UDim2.fromOffset(470, 58),
 		BackgroundTransparency = 1,
 		Parent = gui,
@@ -364,6 +377,21 @@ local function buildActionBar(gui: ScreenGui)
 		actionSlot(holder, "Skill" .. index, key, "Skill " .. index, 3 + index, true)
 	end
 	refs.ActionBar = holder
+	place("ActionBar", holder, "fixed")
+end
+
+-- Key hints on the action bar follow the device in use.
+local KEY_HINTS = {
+	KeyboardMouse = { Dodge = "Q", Heavy = "R", Skill1 = "Z", Skill2 = "X", Skill3 = "C", Skill4 = "V" },
+	Gamepad = { Dodge = "B", Heavy = "Y", Skill1 = "D-L", Skill2 = "D-U", Skill3 = "D-R", Skill4 = "D-D" },
+}
+
+local function updateKeyHints(platform: string)
+	for action, key in KEY_HINTS[platform] or KEY_HINTS.KeyboardMouse do
+		if refs["Key" .. action] then
+			refs["Key" .. action].Text = key
+		end
+	end
 end
 
 -- Quest / boss / combat feedback ----------------------------------------
@@ -371,12 +399,11 @@ end
 local function buildQuestTracker(gui: ScreenGui)
 	local root = panel({
 		Name = "QuestTracker",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 12),
 		Size = UDim2.fromOffset(270, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Parent = gui,
 	})
+	place("QuestTracker", root, "fixed")
 	create("UIPadding", {
 		PaddingTop = UDim.new(0, 10),
 		PaddingBottom = UDim.new(0, 10),
@@ -409,17 +436,17 @@ local function buildQuestTracker(gui: ScreenGui)
 	})
 end
 
--- NPC dialogue: top-centre so it never covers the touch controls or thumbstick.
+-- NPC dialogue: bottom-centre on PC, top of the centre column on touch, so
+-- it never covers the touch controls or joystick (see UILayout).
 local function buildDialogue(gui: ScreenGui)
 	local root = panel({
 		Name = "Dialogue",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 96),
 		Size = UDim2.fromOffset(540, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
 		Parent = gui,
 	})
+	place("Dialogue", root, "flex")
 	create("UIPadding", {
 		PaddingTop = UDim.new(0, 12),
 		PaddingBottom = UDim.new(0, 12),
@@ -473,13 +500,12 @@ end
 local function buildBossBar(gui: ScreenGui)
 	local root = create("Frame", {
 		Name = "BossBar",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 14),
 		Size = UDim2.fromOffset(540, 64),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
 	})
+	place("BossBar", root, "flex")
 	refs.BossName = label({
 		Text = "",
 		Size = UDim2.new(1, 0, 0, 18),
@@ -513,7 +539,7 @@ local function buildBossBar(gui: ScreenGui)
 
 	-- Poise: when it empties the boss staggers.
 	local _, poiseFill =
-		bar(root, "Poise", UDim2.fromOffset(120, 40), UDim2.new(1, -240, 0, 5), Theme.GoldBright)
+		bar(root, "Poise", UDim2.new(0.2, 0, 0, 40), UDim2.new(0.6, 0, 0, 5), Theme.GoldBright)
 	refs.BossPoise = poiseFill
 	refs.BossPhase = label({
 		Text = "",
@@ -534,45 +560,51 @@ local function buildBossBar(gui: ScreenGui)
 		Parent = root,
 	})
 
+	-- Banner text shrinks (TextScaled) to fit narrow phone centre columns.
+	local banner = create("Frame", {
+		Name = "BannerHolder",
+		Size = UDim2.fromOffset(800, 84),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	})
+	place("Banner", banner, "flex")
 	refs.Banner = label({
 		Name = "Banner",
 		Text = "",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.3),
-		Size = UDim2.fromOffset(800, 60),
-		TextSize = 44,
+		Size = UDim2.new(1, 0, 0, 56),
+		TextScaled = true,
 		Font = Theme.FontDisplay,
 		TextColor3 = Theme.GoldBright,
 		TextStrokeTransparency = 0.3,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
-		Parent = gui,
+		Parent = banner,
 	})
+	create("UITextSizeConstraint", { MaxTextSize = 44, Parent = refs.Banner })
 	refs.BannerSub = label({
 		Name = "BannerSub",
 		Text = "",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0.3, 30),
-		Size = UDim2.fromOffset(800, 24),
-		TextSize = 18,
+		Position = UDim2.fromOffset(0, 60),
+		Size = UDim2.new(1, 0, 0, 24),
+		TextScaled = true,
 		Font = Theme.FontBold,
 		TextStrokeTransparency = 0.5,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
-		Parent = gui,
+		Parent = banner,
 	})
+	create("UITextSizeConstraint", { MaxTextSize = 18, Parent = refs.BannerSub })
 end
 
 -- Victory / reward panel (boss). Closes on the button or after a while.
 local function buildRewardPanel(gui: ScreenGui)
 	local root = panel({
 		Name = "RewardPanel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(380, 230),
 		Visible = false,
 		Parent = gui,
 	})
+	place("RewardPanel", root, "fixed")
 	refs.RewardTitle = label({
 		Text = "VICTORY",
 		Position = UDim2.fromOffset(0, 18),
@@ -623,14 +655,22 @@ local function buildRewardPanel(gui: ScreenGui)
 end
 
 local function buildFeedback(gui: ScreenGui)
-	local combo = create("Frame", {
+	local holder = create("Frame", {
 		Name = "Combo",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -40, 0.45, 0),
 		Size = UDim2.fromOffset(160, 70),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
+	})
+	place("Combo", holder, "fixed")
+	-- Inner frame so the hit "pop" scale doesn't fight the layout scale.
+	local combo = create("Frame", {
+		Name = "Pop",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Parent = holder,
 	})
 	refs.ComboNumber = label({
 		Text = "0",
@@ -653,13 +693,11 @@ local function buildFeedback(gui: ScreenGui)
 		Parent = combo,
 	})
 	refs.ComboScale = create("UIScale", { Parent = combo })
-	refs.Combo = combo
+	refs.Combo = holder
 
 	refs.CounterPrompt = label({
 		Name = "CounterPrompt",
 		Text = "COUNTER!",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.62),
 		Size = UDim2.fromOffset(300, 40),
 		TextSize = 32,
 		Font = Theme.FontDisplay,
@@ -669,12 +707,11 @@ local function buildFeedback(gui: ScreenGui)
 		Visible = false,
 		Parent = gui,
 	})
+	place("CounterPrompt", refs.CounterPrompt, "fixed")
 
 	refs.Toasts = create("Frame", {
 		Name = "Toasts",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 70),
-		Size = UDim2.fromOffset(420, 200),
+		Size = UDim2.fromOffset(420, 114),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, {
@@ -684,6 +721,7 @@ local function buildFeedback(gui: ScreenGui)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
+	place("Toasts", refs.Toasts, "flex")
 end
 
 local function buildFlash()
@@ -703,146 +741,66 @@ local function buildFlash()
 	})
 end
 
--- Mobile controls ----------------------------------------------------------
+-- Touch controls + layout -------------------------------------------------
 
--- [action] = { text, x, y, size } in units of the jump button's size, relative
--- to the jump button's centre. Checked to never overlap each other or it.
-local MOBILE_LAYOUT = {
-	{ action = "M1", text = "ATTACK", x = -1.25, y = 0.1, size = 1.05 },
-	{ action = "Heavy", text = "HEAVY", x = -1.0, y = -1.05, size = 0.7 },
-	{ action = "Block", text = "BLOCK", x = -2.25, y = 0.25, size = 0.7 },
-	{ action = "Dodge", text = "DODGE", x = 0, y = -1.1, size = 0.7 },
-	{ action = "Sprint", text = "RUN", x = -2.1, y = -0.75, size = 0.6, toggle = true },
-	{ action = "LockOn", text = "LOCK", x = 0, y = -1.95, size = 0.55 },
-	{ action = "Skill1", text = "Z", x = -2.9, y = -1.95, size = 0.55 },
-	{ action = "Skill2", text = "X", x = -2.25, y = -1.95, size = 0.55 },
-	{ action = "Skill3", text = "C", x = -1.6, y = -1.95, size = 0.55 },
-	{ action = "Skill4", text = "V", x = -0.95, y = -1.95, size = 0.55 },
-}
-
-local function jumpButtonGeometry(gui: ScreenGui): (Vector2, number)
-	local touchGui = playerGui:FindFirstChild("TouchGui")
-	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
-	local jump = frame and frame:FindFirstChild("JumpButton")
-	if jump and jump:IsA("GuiObject") and jump.AbsoluteSize.X > 0 then
-		local centre = jump.AbsolutePosition + jump.AbsoluteSize / 2 - gui.AbsolutePosition
-		return centre, jump.AbsoluteSize.X
-	end
-	-- Fallback mirrors Roblox's default touch layout.
-	local size = gui.AbsoluteSize
-	local small = math.min(size.X, size.Y) <= 500
-	local jumpSize = if small then 70 else 120
-	local offset = if small then Vector2.new(95, 90) else Vector2.new(170, 210)
-	return Vector2.new(size.X - offset.X + jumpSize / 2, size.Y - offset.Y + jumpSize / 2), jumpSize
+local function registerCooldown(action: string, overlay: Frame, text: TextLabel)
+	cooldownWidgets[action] = cooldownWidgets[action] or {}
+	table.insert(cooldownWidgets[action], { overlay = overlay, label = text })
 end
 
 local function buildMobileControls()
-	local gui = create("ScreenGui", {
-		Name = "MobileControls",
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		DisplayOrder = 5,
-		Parent = playerGui,
-	})
-	-- Match the TouchGui's coordinate space so positions line up with the jump button.
-	local touchGui = playerGui:WaitForChild("TouchGui", 5)
-	if touchGui and touchGui:IsA("ScreenGui") then
-		gui.IgnoreGuiInset = touchGui.IgnoreGuiInset
-		gui.ScreenInsets = touchGui.ScreenInsets
+	local gui = screenGui("MobileControls", 5)
+	TouchController:Build(gui, registerCooldown)
+	refs.Mobile = gui
+end
+
+-- Positions every panel (and the touch controls) for the current safe-area
+-- size and platform. Cheap; runs on resize and on platform switches.
+local function applyLayout()
+	local hud = refs.HUD :: ScreenGui
+	local size = hud.AbsoluteSize
+	if size.X < 1 or size.Y < 1 then
+		return
 	end
+	local platform = InputController:GetPlatform()
+	local layout = UILayout.compute(size.X, size.Y, platform)
+	currentLayout = layout
 
-	local buttons = {}
-	for _, spec in MOBILE_LAYOUT do
-		local button = create("TextButton", {
-			Name = spec.action,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Text = "",
-			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Navy,
-			BackgroundTransparency = 0.25,
-			Parent = gui,
-		}, { corner(UDim.new(1, 0)), stroke(Theme.Gold, 2, 0.15) })
-		local text = label({
-			Text = spec.text,
-			Size = UDim2.fromScale(1, 1),
-			TextScaled = true,
-			Font = Theme.FontBold,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Parent = button,
-		})
-		create("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 8, Parent = text })
-		create("UIPadding", {
-			PaddingLeft = UDim.new(0.15, 0),
-			PaddingRight = UDim.new(0.15, 0),
-			Parent = button,
-		})
-
-		local overlay = create("Frame", {
-			Name = "Cooldown",
-			Size = UDim2.fromScale(1, 1),
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BackgroundTransparency = 0.4,
-			BorderSizePixel = 0,
-			Visible = false,
-			ZIndex = 3,
-			Parent = button,
-		}, { corner(UDim.new(1, 0)) })
-		local cdText = label({
-			Text = "",
-			Size = UDim2.fromScale(1, 1),
-			TextScaled = true,
-			Font = Theme.FontDisplay,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			ZIndex = 4,
-			Parent = button,
-		})
-		cooldownWidgets[spec.action] = cooldownWidgets[spec.action] or {}
-		table.insert(cooldownWidgets[spec.action], { overlay = overlay, label = cdText })
-
-		button.InputBegan:Connect(function(input)
-			if input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-			button.BackgroundColor3 = Theme.NavyLight
-			if spec.toggle then
-				MovementController:ToggleSprint()
-				local on = button:GetAttribute("On") ~= true
-				button:SetAttribute("On", on)
-				text.TextColor3 = if on then Theme.GoldBright else Theme.Text
+	for name, entry in placed do
+		local r = layout.panels[name]
+		entry.frame.Visible = if name == "ActionBar" then r ~= nil else entry.frame.Visible
+		if r then
+			entry.frame.Position = UDim2.fromOffset(r.x, r.y)
+			local baseSize = UIConfig.Panels[name]
+			if entry.mode == "fixed" then
+				local scale = math.min(r.w / baseSize[1], r.h / baseSize[2])
+				entry.scale.Scale = scale
+				entry.frame.Size = UDim2.fromOffset(baseSize[1], if entry.autoHeight then 0 else baseSize[2])
 			else
-				InputController:Press(spec.action)
+				entry.scale.Scale = layout.scale
+				entry.frame.Size =
+					UDim2.fromOffset(r.w / layout.scale, if entry.autoHeight then 0 else r.h / layout.scale)
 			end
-		end)
-		button.InputEnded:Connect(function(input)
-			if input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-			button.BackgroundColor3 = Theme.Navy
-			if not spec.toggle then
-				InputController:Release(spec.action)
-			end
-		end)
-		table.insert(buttons, { button = button, spec = spec })
-	end
-
-	local function layout()
-		local centre, jumpSize = jumpButtonGeometry(gui)
-		for _, entry in buttons do
-			local spec = entry.spec
-			local diameter = math.floor(jumpSize * spec.size)
-			entry.button.Size = UDim2.fromOffset(diameter, diameter)
-			entry.button.Position =
-				UDim2.fromOffset(centre.X + spec.x * jumpSize, centre.Y + spec.y * jumpSize)
 		end
 	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		task.defer(layout)
-	end)
-	task.defer(layout)
-	task.delay(1, layout) -- the TouchGui may finish its own layout a moment later
-	refs.Mobile = gui
+
+	if layout.touch then
+		if not refs.Mobile then
+			buildMobileControls()
+		end
+		TouchController:ApplyLayout(layout)
+	end
+
+	-- Studio sanity check on the real device size (emulator included).
+	if RunService:IsStudio() then
+		local key = `{math.floor(size.X)}x{math.floor(size.Y)}{platform}`
+		if not reportedSizes[key] then
+			reportedSizes[key] = true
+			for _, problem in UILayout.validate(layout) do
+				warn("[UILayout] " .. problem)
+			end
+		end
+	end
 end
 
 -- Bindings ---------------------------------------------------------------
@@ -908,35 +866,57 @@ end
 
 local function applyPlatform(platform: string)
 	local touch = platform == "Touch"
-	if refs.ActionBar then
-		refs.ActionBar.Visible = not touch
-	end
-	if touch and not refs.Mobile then
-		buildMobileControls()
-	end
+	updateKeyHints(platform)
+	applyLayout()
 	if refs.Mobile then
 		refs.Mobile.Enabled = touch
 	end
+	TouchController:SetEnabled(touch)
 end
 
 -- Public API ------------------------------------------------------------
 
 function UIController:Notify(text: string, color: Color3?)
-	local toast =
-		panel({ Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, Parent = refs.Toasts })
-	create("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), Parent = toast })
+	-- Keep only as many toasts as the layout reserved room for.
+	local holder = refs.Toasts :: Frame
+	local rowHeight = UIConfig.ToastRowHeight
+	local capacity = math.max(1, math.floor((holder.Size.Y.Offset + 6) / rowHeight))
+	local existing = {}
+	for _, child in holder:GetChildren() do
+		if child:IsA("Frame") then
+			table.insert(existing, child)
+		end
+	end
+	table.sort(existing, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for index = 1, #existing - capacity + 1 do
+		existing[index]:Destroy()
+	end
+	toastOrder += 1
+
+	local toast = panel({
+		Size = UDim2.new(1, 0, 0, rowHeight - 6),
+		LayoutOrder = toastOrder,
+		Parent = holder,
+	})
+	create("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = toast })
 	local text_ = label({
 		Text = text,
-		Size = UDim2.fromScale(0, 1),
-		AutomaticSize = Enum.AutomaticSize.X,
-		TextSize = 15,
+		Size = UDim2.fromScale(1, 1),
+		TextScaled = true,
 		Font = Theme.FontBold,
 		TextColor3 = color or Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = toast,
 	})
+	create("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 9, Parent = text_ })
 	toast.BackgroundTransparency = 1
 	TweenService:Create(toast, Theme.TweenFast, { BackgroundTransparency = Theme.NavyTransparency }):Play()
 	task.delay(2.6, function()
+		if not toast.Parent then
+			return
+		end
 		TweenService:Create(toast, Theme.TweenMedium, { BackgroundTransparency = 1 }):Play()
 		TweenService:Create(text_, Theme.TweenMedium, { TextTransparency = 1 }):Play()
 		local s = toast:FindFirstChildOfClass("UIStroke")
@@ -1220,23 +1200,26 @@ end
 
 function UIController:Init()
 	local hud = screenGui("MainHUD", 1)
-	attachScale(hud)
+	refs.HUD = hud
 	buildPlayerPanel(hud)
 	buildGuardMeter(hud)
 	buildActionBar(hud)
 	buildFeedback(hud)
 
 	local questUI = screenGui("QuestUI", 2)
-	attachScale(questUI)
 	buildQuestTracker(questUI)
 	buildDialogue(questUI)
 
 	local bossUI = screenGui("BossUI", 3)
-	attachScale(bossUI)
 	buildBossBar(bossUI)
 	buildRewardPanel(bossUI)
 
 	buildFlash()
+end
+
+-- The layout currently applied (nil before the first pass).
+function UIController:GetLayout(): UILayout.Layout?
+	return currentLayout
 end
 
 function UIController:Start()
@@ -1248,6 +1231,19 @@ function UIController:Start()
 
 	applyPlatform(InputController:GetPlatform())
 	InputController.PlatformChanged:Connect(applyPlatform)
+	-- The safe area changes with rotation, window resizes and notch insets.
+	local pending = false
+	local function relayout()
+		if not pending then
+			pending = true
+			task.defer(function()
+				pending = false
+				applyLayout()
+			end)
+		end
+	end
+	refs.HUD:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(relayout)
 
 	Net.UI.OnClientEvent:Connect(function(kind, ...)
 		if kind == Net.UIEvents.Notify then
