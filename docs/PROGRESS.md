@@ -418,3 +418,33 @@ A Luau type check (`luau-lsp`) could not be run: the environment refused to exec
 
 **7. Next task.** Playtest B.1–B.14 with 3–5 fresh testers. Record win rates and tune with BALANCE.md §7.
 
+## Entry 10 — NPC AI and combat damage repair
+
+**1. Objective.** The three opponents did not react, chase or land attacks, and combat felt non-functional. Fix the underlying causes without rebuilding systems, keeping the map, UI and opponent locations.
+
+**2. Root causes found (code inspection; no Studio access here).**
+1. **`AIUtil.flatDistance` returned 0 or 1.** It computed `ModelUtil.flat(a - b).Magnitude`, but `flat()` returns a normalised direction. As a result:
+   - Every enemy believed the player was always inside attack range. It never chased, and swung at the air from wherever it stood.
+   - The leash and "back home" checks always passed.
+   - `BossService.inArena` treated every player anywhere on the island as inside the arena. The boss fight started at spawn, the boss never walked to anyone, and ranged patterns were never chosen.
+2. **Enemies ignored attacks.** A player who hit an enemy that had not detected them (e.g. from behind cover) was never targeted.
+3. **No target loss or reacquire rule** beyond the leash. There was also no death reaction on the client.
+
+**3. Changes.**
+- `ModelUtil.flatDistance` (new) and `AIUtil.flatDistance` fixed.
+- `server/AI/MeleeLogic.luau` (new, pure): the detection, drop and engage decisions.
+- `EnemyBrain` rewritten around MeleeLogic:
+  - modes Idle / Engage / Return, with per-tick actions Chase / Attack / Recover / Reassess / Wait / Dodge / Blocking / Stunned in the `AIState` attribute;
+  - it aggros on whoever hits or threatens it;
+  - it loses a target hidden and out of range after 4 s;
+  - it reacquires on the way home.
+- `CombatConfig.Debug.LogHits` and `EnemyConfig.Debug.LogAI` diagnostics.
+- A client Death pose for enemies.
+- `tests/MeleeLogic.spec.luau` (new); the test prelude stubs CollectionService.
+
+**4. Damage pipeline.** Re-read end to end: client input → `CombatRemote` → rate limit → `CombatService.RequestAttack` (server CanAct and cooldowns) → `AttackResolver` → `ExecuteAttack` (server windup, then `Hitbox.QueryBox` from the server's copy of the attacker) → `ApplyHit` (PvP / NPC rules) → `DefenseResolver` → `dealDamage` (`Humanoid:TakeDamage`, attribution per player) → `HitResolved` / VFX → client hit reaction, damage numbers and boss HUD (`HealthChanged`). No defect was found in this chain by inspection, and damage is computed only on the server. The new logs show exactly where a hit stops if Studio testing disagrees.
+
+**5. Tests executed (cloud, no Studio).** `scripts/verify.sh`: StyLua ✅, Selene ✅, Rojo build ✅, unit tests ✅ **196/196** (10 new: distance regression, detection, target drop, engage decisions, a full idle→chase→attack→recover→reassess→attack loop, enemy reach).
+
+**6. Not verified.** Everything that needs the engine: pathing, raycast line of sight on the real map, hit registration and the HUD. **No Studio runtime test has been executed.** Follow `TEST_PLAN.md` §2f (C.1–C.14).
+

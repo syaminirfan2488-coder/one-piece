@@ -192,6 +192,17 @@ ProceduralPoses.Poses = {
 		} },
 		{ Duration = 0.5, Style = quad, Joints = { Waist = A(rad(18), 0, 0), Neck = A(rad(15), 0, 0) } },
 	},
+	-- Defeated enemy: knees buckle, torso folds, arms hang (held until despawn)
+	Death = {
+		{ Duration = 0.12, Style = quad, Joints = {
+			Waist = A(rad(30), 0, 0), Neck = A(rad(30), 0, 0), RightShoulder = A(rad(-25), 0, rad(25)),
+			LeftShoulder = A(rad(-25), 0, rad(-25)),
+		} },
+		{ Duration = 0.5, Style = quad, Hold = true, Joints = {
+			Waist = A(rad(-40), 0, rad(8)), Neck = A(rad(-30), 0, 0), RightShoulder = A(rad(-10), 0, rad(10)),
+			LeftShoulder = A(rad(-10), 0, rad(-10)), RightHip = A(rad(60), 0, 0), LeftHip = A(rad(70), 0, 0),
+		} },
+	},
 	-- Boss intro / phase change: arms spread, chest out, head thrown back
 	Roar = {
 		{ Duration = 0.35, Style = quad, Joints = {

@@ -28,6 +28,7 @@ local CombatConfig = {}
 CombatConfig.Debug = {
 	ShowHitboxes = false, -- server draws hitboxes for 0.15s
 	LogRejections = false, -- print why the server rejected an action
+	LogHits = false, -- print every resolved hit: attacker, victim, result, damage, victim health
 }
 
 CombatConfig.PvPEnabled = false -- co-op prototype: players only damage NPCs (and vice versa)

@@ -106,6 +106,32 @@ Numbers come from `docs/BALANCE.md`. `tests/Balance.spec.luau` checks the maths;
 | B.13 | 2 players vs the boss | Both get phase heals and rewards (≥ 5 % damage each); only one enemy attacks each player at a time from the Veteran/Elite. |
 | B.14 | Exploit check: client command bar `game.Players.LocalPlayer.Character.Humanoid.Health = 9999` | Not replicated; the server value is unchanged (health is server-owned). |
 
+### 2f. NPC AI & damage pipeline (combat repair acceptance)
+**Turn on the diagnostics first** (Studio only, turn them off again before publishing):
+- `src/shared/Config/CombatConfig.luau` → `Debug.LogHits = true`. Output prints one line per resolved hit, like `[Combat] Player1 -> Pirate Veteran M1_2: Hit 7.0 dmg, health 156/170`. A player swing that touches nobody prints `hitbox found no combatant`.
+- `src/shared/Config/EnemyConfig.luau` → `Debug.LogAI = true`. Prints `[AI] Pirate Veteran: target Player1 (detected)`, `dropped target (leash)` and mode changes.
+- While playing, select an enemy under **Workspace → Enemies**. Its **AIState** attribute shows the live action: Idle / Chase / Attack / Recover / Reassess / Wait / Dodge / Blocking / Stunned / Return.
+- To inspect every enemy at once, use the Studio command bar on the **Server** view during Play: `for _, m in workspace.Enemies:GetChildren() do print(m.Name, m:GetAttribute("AIState"), m.Humanoid.Health) end`
+
+| ID | Test | Steps | Expected |
+|---|---|---|---|
+| C.1 | Veteran detects + chases | From the training ring, walk west into the camp opening | Within ~26 studs (with a clear view) AIState goes Idle → Chase. It runs to you and stops ~6 studs away. Output: `target ... (detected)`. |
+| C.2 | Veteran attacks | Stand still in front of it | It turns to face you. A gold glint plays, then the swing. Your health bar drops; the damage number and red flash appear; Output shows `Pirate Veteran -> <you> M1_1: Hit`. It stands in **Recover**, then **Reassess** (a 2–3 s pause), then attacks again. It never swings continuously. |
+| C.3 | Player damages Veteran | Click 4 times next to it | Each hit: damage number, the enemy flinches, and its nameplate bar shrinks. Output shows `-> Pirate Veteran ... Hit`, with health decreasing on each line. |
+| C.4 | Defeat Veteran | Keep attacking | At 0 HP it collapses (Death pose), disappears after 1.5 s, the reward toast reads +150 EXP +50 Coins, you heal, the quest advances, and it respawns at the **same spot** 30 s later (only one Veteran). |
+| C.5 | Respond to attacks | Walk up behind an idle Veteran out of its view (behind a tent) and hit it | It turns on you at once (`target ... (attacked)`). |
+| C.6 | No wall aggro | Stand behind a camp tent within 20 studs | It does not notice you until you step into view. |
+| C.7 | Lose target / reacquire | Aggro it, then run > 50 studs from its home | `dropped target (leash)`, AIState Return, it walks home and heals to full. Walk back in: it detects you again. |
+| C.8 | Elite: C.1–C.4 | Forest edge, east of the ring | Same, plus: a red-glint Heavy (guard break), an occasional block or perfect block, a back-step after 3 quick hits, and a stagger once 40 damage breaks its poise. |
+| C.9 | Boss detects only in the arena | Stand at the arena entrance (outside the stone ring) | Nothing happens, and there is no boss bar. Step inside: intro, then the boss bar. (Before the fix the fight started as soon as you spawned anywhere on the island.) |
+| C.10 | Boss attacks | Fight in Phase I | It walks to you, cleaves (3 swings) and slams (a red circle filling in). Charge only starts from range. Hits lower your health (check Output). |
+| C.11 | Boss takes damage, HUD | Hit it after the intro | Damage numbers appear and the HP bar drops with each hit. During the intro or a phase change, Output shows `Invulnerable` and the HUD shows the Immune icon. |
+| C.12 | Defeat boss | Bring it to 0 | VICTORY, rewards, and quest step 8/8. |
+| C.13 | 2 players | Test → Clients and Servers → 2 players; both hit the Veteran, then the boss | Output lines carry each player's name. Each player who did at least 5 % of the damage gets the reward; the boss pays both if both were in the arena. Each enemy attacks one player at a time. |
+| C.14 | Locations | Count enemies in Workspace.Enemies | 3 training dummies, Pirate Veteran (west camp), Elite Bosun (east forest edge), The Iron Captain (north arena). No duplicates after respawns. |
+
+If any test fails, copy the Output lines from the diagnostics above. They show which step failed: no `target` line means detection failed; `hitbox found no combatant` means the swing missed; no line at all means the server never received the attack.
+
 ## 3. Mobile (Studio device emulator + one real phone)
 | ID | Check | Expected |
 |---|---|---|

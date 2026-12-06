@@ -29,6 +29,12 @@
 
 local EnemyConfig = {}
 
+-- Studio debugging: print AI decisions (target acquired / dropped, mode changes)
+-- to Output. The current action is always visible as the AIState attribute.
+EnemyConfig.Debug = {
+	LogAI = false,
+}
+
 EnemyConfig.GlintThreshold = 0.25 -- NPC windups at least this long flash a warning glint
 EnemyConfig.DefaultCorpseTime = 1.5
 EnemyConfig.MinContributionShare = 0.05 -- share of player damage needed to be paid for a kill

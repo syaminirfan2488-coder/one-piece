@@ -63,8 +63,12 @@ function AIUtil.face(state: CombatState.State, target: Vector3)
 	end
 end
 
+-- Horizontal distance in studs. (This used to return ModelUtil.flat(a - b).Magnitude:
+-- flat() normalises, so every AI distance came out as 0 or 1 and enemies
+-- believed they were always in attack range, never chased, and the boss arena
+-- treated every player on the island as "inside".)
 function AIUtil.flatDistance(a: Vector3, b: Vector3): number
-	return ModelUtil.flat(a - b).Magnitude
+	return ModelUtil.flatDistance(a, b)
 end
 
 function AIUtil.directionTo(from: Vector3, to: Vector3): Vector3

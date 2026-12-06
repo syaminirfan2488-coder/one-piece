@@ -496,6 +496,14 @@ local function watchCombatant(model: Instance)
 	if model ~= myCharacter() and model:GetAttribute("Blocking") == true then
 		AnimationController:SetBlocking(model, true)
 	end
+	-- Death: collapse pose for enemies (players use Roblox's own death).
+	local humanoid = ModelUtil.getHumanoid(model)
+	if humanoid and not Players:GetPlayerFromCharacter(model) then
+		humanoid.Died:Once(function()
+			AnimationController:SetBlocking(model, false)
+			AnimationController:Play(model, "Death")
+		end)
+	end
 end
 
 -- Lifecycle ------------------------------------------------------------------

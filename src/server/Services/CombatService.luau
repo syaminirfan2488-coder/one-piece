@@ -66,6 +66,18 @@ local function reject(state: State, reason: string)
 	end
 end
 
+-- Studio debugging (CombatConfig.Debug.LogHits): one Output line per resolved hit.
+local function logHit(attacker: State, victim: State, attackId: string?, result: string, damage: number)
+	if CombatConfig.Debug.LogHits then
+		print(
+			`[Combat] {attacker.model.Name} -> {victim.model.Name} {attackId or "?"}: {result} {string.format(
+				"%.1f",
+				damage
+			)} dmg, health {string.format("%.0f", victim.humanoid.Health)}/{victim.humanoid.MaxHealth}`
+		)
+	end
+end
+
 local function canDamage(attacker: State, victim: State): boolean
 	if attacker == victim then
 		return false
@@ -139,6 +151,7 @@ local function guardBreak(attacker: State, victim: State, attack: AttackData, da
 	CombatState.Stun(victim, Block.GuardBreakStun)
 	local damage = dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier * damageScale)
 	Net.VFX:FireAllClients(VFX.GuardBreak, attacker.model, victim.model, damage)
+	logHit(attacker, victim, nil, "GuardBreak", damage)
 	CombatService.HitResolved:Fire(attacker, victim, damage, "GuardBreak")
 end
 
@@ -169,6 +182,7 @@ function CombatService:_resolveHit(
 	local now = Time.now()
 	if victim.invulnerable then
 		Net.VFX:FireAllClients(VFX.Dodged, attacker.model, victim.model)
+		logHit(attacker, victim, attackId, "Invulnerable", 0)
 		return
 	end
 
@@ -189,6 +203,7 @@ function CombatService:_resolveHit(
 
 	if verdict.result == "Dodged" then
 		Net.VFX:FireAllClients(VFX.Dodged, attacker.model, victim.model)
+		logHit(attacker, victim, attackId, "Dodged", 0)
 		self.HitResolved:Fire(attacker, victim, 0, "Dodged", attackId)
 		return
 	end
@@ -203,6 +218,7 @@ function CombatService:_resolveHit(
 			Net.Combat:FireClient(victim.player, Net.CombatEvents.CounterReady, victim.counterUntil)
 		end
 		Net.VFX:FireAllClients(VFX.PerfectBlock, attacker.model, victim.model)
+		logHit(attacker, victim, attackId, "PerfectBlock", 0)
 		self.HitResolved:Fire(attacker, victim, 0, "PerfectBlock", attackId)
 		return
 	end
@@ -219,6 +235,7 @@ function CombatService:_resolveHit(
 			dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier * verdict.damageScale)
 		push(victim, pushDirection * attack.Knockback * Block.BlockedKnockbackScale, 0.12)
 		Net.VFX:FireAllClients(VFX.Block, attacker.model, victim.model, chip)
+		logHit(attacker, victim, attackId, "Block", chip)
 		self.HitResolved:Fire(attacker, victim, chip, "Block", attackId)
 		return
 	end
@@ -256,6 +273,7 @@ function CombatService:_resolveHit(
 	end
 
 	Net.VFX:FireAllClients(VFX.Hit, attacker.model, victim.model, attackId, damage, not stun.stunned)
+	logHit(attacker, victim, attackId, "Hit", damage)
 	self.HitResolved:Fire(attacker, victim, damage, "Hit", attackId)
 	if stun.poiseBroken and CombatState.IsAlive(victim) then
 		self.PoiseBroken:Fire(victim, attacker)
@@ -342,7 +360,11 @@ function CombatService:ExecuteAttack(state: State, attackId: string, aim: Vector
 		end
 		local origin = state.root.Position
 		local cframe = CFrame.lookAt(origin, origin + direction) * CFrame.new(0, 0, -attack.HitboxOffset)
-		for _, model in Hitbox.QueryBox(cframe, attack.HitboxSize, { state.model }) do
+		local models = Hitbox.QueryBox(cframe, attack.HitboxSize, { state.model })
+		if #models == 0 and CombatConfig.Debug.LogHits and state.isPlayer then
+			print(`[Combat] {state.model.Name} {attackId}: hitbox found no combatant`)
+		end
+		for _, model in models do
 			local victim = CombatState.Get(model)
 			if victim then
 				self:ApplyHit(state, victim, attackId, attack)

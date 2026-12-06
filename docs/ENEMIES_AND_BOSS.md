@@ -65,7 +65,19 @@ The island has **exactly three opponents** (plus the training dummies). Full num
 | Detect / leash | 26 / 50 studs, needs line of sight | 28 / 55 studs, needs line of sight | arena participants only |
 | Rewards | 150 EXP, 50 coins, heals the killer 35 % | 450 EXP, 150 coins, heals the killer 35 % | 600 EXP, 400 coins (+300/200 first clear) |
 
-**Melee brain states:**
+**Melee brain** (`server/AI/EnemyBrain.luau`, decisions in the pure, unit-tested `server/AI/MeleeLogic.luau`):
+
+```
+Idle ──visible player within DetectRange & leash──▶ Engage
+Engage, each tick:  Chase (out of AttackRange) → Attack (one pattern input)
+                    → Recover (busy: punish window) → Reassess (pattern pause)
+                    → Attack ...   plus Wait / Dodge / Blocking / Stunned
+Engage ──target dead, past leash, or hidden AND out of range for 4 s──▶ Return
+Return ──home──▶ Idle (full heal, damage attribution cleared)
+```
+Hitting an enemy always makes it target you (if it has no living target), even without line of sight. The live action is in the model's `AIState` attribute. Debug logging: `EnemyConfig.Debug.LogAI`, `CombatConfig.Debug.LogHits`.
+
+**Original melee brain states (still accurate):**
 - **Idle:** stands still, or patrols around home.
 - **Engage:** chases, then runs patterns with pauses between them.
 - **Wait:** at most `MaxAttackers` enemies attack one player (1 for both opponents). The rest circle at range until a slot frees.
