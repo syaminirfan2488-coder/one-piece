@@ -5,7 +5,7 @@
 	  MainHUD        player panel (level, HP, energy, EXP, coins), guard meter,
 	                 action/skill bar (PC/gamepad), combo counter, counter
 	                 prompt, toasts, screen flash
-	  QuestUI        quest tracker (filled by QuestService in Step 10)
+	  QuestUI        quest tracker (stage n/N + objective), NPC dialogue box
 	  BossUI         boss name, title, health bar with phase markers, poise
 	                 (stagger) bar, phase label; banners; reward screen
 	  MobileControls touch buttons, laid out around Roblox's own jump button
@@ -407,6 +407,67 @@ local function buildQuestTracker(gui: ScreenGui)
 		LayoutOrder = 2,
 		Parent = root,
 	})
+end
+
+-- NPC dialogue: top-centre so it never covers the touch controls or thumbstick.
+local function buildDialogue(gui: ScreenGui)
+	local root = panel({
+		Name = "Dialogue",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 96),
+		Size = UDim2.fromOffset(540, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Visible = false,
+		Parent = gui,
+	})
+	create("UIPadding", {
+		PaddingTop = UDim.new(0, 12),
+		PaddingBottom = UDim.new(0, 12),
+		PaddingLeft = UDim.new(0, 16),
+		PaddingRight = UDim.new(0, 16),
+		Parent = root,
+	})
+	create(
+		"UIListLayout",
+		{ Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = root }
+	)
+	refs.DialogueSpeaker = label({
+		Text = "",
+		Size = UDim2.new(1, 0, 0, 18),
+		TextSize = 16,
+		Font = Theme.FontDisplay,
+		TextColor3 = Theme.GoldBright,
+		LayoutOrder = 1,
+		Parent = root,
+	})
+	refs.DialogueText = label({
+		Text = "",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
+		TextSize = 17,
+		LayoutOrder = 2,
+		Parent = root,
+	})
+	refs.DialogueHint = label({
+		Text = "Tap / click to continue",
+		Size = UDim2.new(1, 0, 0, 14),
+		TextSize = 12,
+		TextColor3 = Theme.TextDim,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		LayoutOrder = 3,
+		Parent = root,
+	})
+	-- Whole box is the "next" button (big target for thumbs).
+	refs.DialogueButton = create("TextButton", {
+		Name = "Next",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 5,
+		Parent = root,
+	})
+	refs.Dialogue = root
 end
 
 local function buildBossBar(gui: ScreenGui)
@@ -966,6 +1027,73 @@ function UIController:SetQuest(title: string?, body: string?)
 	refs.QuestBody.Text = body or ""
 end
 
+-- Tracker for a quest view from the server; pulses gold when the objective changes.
+function UIController:SetQuestProgress(
+	title: string,
+	objective: string,
+	stage: number,
+	stageCount: number,
+	completed: boolean
+)
+	local header = if completed then `{title}  -  COMPLETE` else `{title}  {stage}/{stageCount}`
+	local changed = refs.QuestBody.Text ~= objective
+	self:SetQuest(header, objective)
+	if changed then
+		refs.QuestBody.TextColor3 = Theme.GoldBright
+		TweenService:Create(refs.QuestBody, TweenInfo.new(1.2), { TextColor3 = Theme.TextDim }):Play()
+	end
+end
+
+local dialogueToken = 0
+-- Shows lines one at a time (typewriter). Tap/click advances; each line
+-- also auto-advances so dialogue never blocks play.
+function UIController:ShowDialogue(speaker: string, lines: { string })
+	dialogueToken += 1
+	local token = dialogueToken
+	local root, text = refs.Dialogue, refs.DialogueText
+	refs.DialogueSpeaker.Text = string.upper(speaker)
+	root.Visible = true
+	task.spawn(function()
+		for index, line in lines do
+			if token ~= dialogueToken then
+				return
+			end
+			text.Text = line
+			text.MaxVisibleGraphemes = 0
+			refs.DialogueHint.Text = if index < #lines
+				then "Tap / click to continue"
+				else "Tap / click to close"
+			local length = utf8.len(line) or #line
+			local advanced = false
+			local connection = refs.DialogueButton.Activated:Connect(function()
+				if text.MaxVisibleGraphemes >= 0 and text.MaxVisibleGraphemes < length then
+					text.MaxVisibleGraphemes = -1 -- first tap finishes the line
+				else
+					advanced = true
+				end
+			end)
+			local started = os.clock()
+			local deadline = started + 3 + length * 0.05
+			while token == dialogueToken and not advanced and os.clock() < deadline do
+				if text.MaxVisibleGraphemes >= 0 then
+					local shown = math.floor((os.clock() - started) * 45)
+					text.MaxVisibleGraphemes = if shown >= length then -1 else shown
+				end
+				task.wait()
+			end
+			connection:Disconnect()
+		end
+		if token == dialogueToken then
+			root.Visible = false
+		end
+	end)
+end
+
+function UIController:HideDialogue()
+	dialogueToken += 1
+	refs.Dialogue.Visible = false
+end
+
 local bossConnections: { RBXScriptConnection } = {}
 local bannerToken, rewardToken = 0, 0
 
@@ -1051,23 +1179,34 @@ function UIController:Banner(text: string, subText: string?, color: Color3?, dur
 	end)
 end
 
-export type RewardSummary = { kind: string, name: string, exp: number, coins: number, firstClear: boolean? }
+export type RewardSummary = {
+	kind: string, -- "Enemy" | "Boss" | "Quest"
+	name: string,
+	exp: number,
+	coins: number,
+	firstClear: boolean?,
+	unlock: string?, -- power unlocked (quest)
+}
 
 function UIController:ShowReward(summary: RewardSummary)
-	if summary.kind ~= "Boss" then
+	if summary.kind ~= "Boss" and summary.kind ~= "Quest" then
 		self:Notify(`{summary.name} defeated   +{summary.exp} EXP   +{summary.coins} Coins`, Theme.GoldBright)
 		return
 	end
 	rewardToken += 1
 	local token = rewardToken
-	refs.RewardTitle.Text = "VICTORY"
-	refs.RewardName.Text = `{summary.name} defeated`
+	local quest = summary.kind == "Quest"
+	refs.RewardTitle.Text = if quest then "QUEST COMPLETE" else "VICTORY"
+	refs.RewardName.Text = if quest then summary.name else `{summary.name} defeated`
 	local lines = {
 		`<font color="#DEB252">+{summary.exp}</font> EXP`,
 		`<font color="#FFD678">+{summary.coins}</font> Coins`,
 	}
 	if summary.firstClear then
 		table.insert(lines, `<font color="#78F0FF">FIRST CLEAR BONUS INCLUDED</font>`)
+	end
+	if summary.unlock then
+		table.insert(lines, `<font color="#78F0FF">POWER AWAKENED: {string.upper(summary.unlock)}</font>`)
 	end
 	refs.RewardLines.Text = table.concat(lines, "\n")
 	refs.RewardPanel.Visible = true
@@ -1090,6 +1229,7 @@ function UIController:Init()
 	local questUI = screenGui("QuestUI", 2)
 	attachScale(questUI)
 	buildQuestTracker(questUI)
+	buildDialogue(questUI)
 
 	local bossUI = screenGui("BossUI", 3)
 	attachScale(bossUI)

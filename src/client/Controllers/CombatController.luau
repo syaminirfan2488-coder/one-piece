@@ -556,7 +556,14 @@ function CombatController:Start()
 		elseif action == "LockOn" then
 			CameraController:ToggleLock()
 		elseif string.sub(action, 1, 5) == "Skill" then
-			UIController:Notify("Elemental power not yet awakened", Theme.TextDim)
+			if player:GetAttribute("PowerUnlocked") == true then
+				UIController:Notify(
+					"Tidecaller awakened - its skills arrive in the next update",
+					Theme.GoldBright
+				)
+			else
+				UIController:Notify("Elemental power not yet awakened", Theme.TextDim)
+			end
 		end
 	end)
 	InputController.ActionEnded:Connect(function(action)

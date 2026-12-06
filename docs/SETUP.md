@@ -27,6 +27,16 @@ Two ways to run the game. **Option A needs nothing but Roblox Studio.**
    **or live-sync**: `rojo serve` → in Studio open a new **Baseplate** → **Plugins → Rojo → Connect** → continue at Option A step 4. Edits to `src/` now appear in Studio instantly.
 6. Before committing changes: `scripts/verify.sh` (needs Rust for the unit-test step: `rustup.rs`).
 
+## Play the quest (Stage 4)
+You spawn on the pier. Follow the **gold diamond** waypoint; the tracker (top-right) shows the current step.
+1. Walk up the beach to **Harbor Master Wren** (left of the path) → press **E** / tap **Talk**.
+2. Training ring (straight inland) → finish a 4-hit combo on a tan Training Dummy.
+3. Pirate camp (west) → defeat 5 Deckhands.
+4. Whispering Forest (east) → search for the glimmering chest among the boulders → **E** / hold **Search**.
+5. Arena (north) → walk in. 6. Defeat the Iron Captain. 7. Back to Wren → quest complete, Tidecaller unlocked.
+
+Testing tip: data is saved per player in Studio's mock store only for the session, so each Play starts the quest fresh.
+
 ## Try the combat (training ring, straight inland from the pier)
 | Goal | Do this | You should see |
 |---|---|---|
@@ -66,6 +76,9 @@ All combat numbers: `src/shared/Config/CombatConfig.luau` (with Rojo, save the f
 | Kicked: "save data could not be loaded safely" | DataStore outage or API access off in a published place. Rejoin; check step 8. Nothing was overwritten. |
 | No enemies at the camp / `[EnemyService] ... brain error` | Copy the red/orange text and send it. |
 | `[BossService] no BossArenaCenter / IronCaptain markers` | You use a hand-built `Map` without the boss markers. Tag a part `SpawnMarker:BossArenaCenter` and one `SpawnMarker:IronCaptain`, or delete the Map. |
+| Quest tracker stays on its default text | The client never got a quest update: look for `[QuestService]` or `[Bootstrap] QuestController` errors in Output. |
+| Wren missing | `[NPCService] no SpawnMarker:NPC:HarborMasterWren` → you use a hand-built Map; tag a part `SpawnMarker:NPC:HarborMasterWren`. |
+| Startup warning `[MapService] over mobile budget` | Too many parts/lights were added; see `docs/ISLAND_AND_QUEST.md`. |
 | Island missing, flat grey plate | Something named `Map` already exists in Workspace (the generator then assumes a hand-built map). Delete it. |
 | Attacks feel unresponsive | Make sure nothing else is bound to LMB/R/F/Q; check the Output for `[AntiExploit]` warnings. |
 | Pressing Shift toggles a lock cursor | Shift-lock option is disabled by the project; if you built your own place, set StarterPlayer → EnableMouseLockOption = false. |

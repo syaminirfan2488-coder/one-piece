@@ -30,6 +30,8 @@ local ORDER = {
 	"EnemyService",
 	"RewardService",
 	"BossService",
+	"NPCService",
+	"QuestService",
 }
 
 local bootStart = os.clock()

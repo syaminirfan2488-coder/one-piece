@@ -12,7 +12,7 @@
 	so enemies obey exactly the same rules as players.
 
 	Signals for other systems (quests, rewards, bosses, AI):
-	  HitResolved(attackerState, victimState, damage, result)
+	  HitResolved(attackerState, victimState, damage, result, attackId?)
 	  Killed(victimState, killerState?)
 	  PoiseBroken(victimState, attackerState)   hyper-armour broken: stagger it
 	  AttackStarted(state, attackId, windup, direction)   AI reads player swings
@@ -187,7 +187,7 @@ function CombatService:_resolveHit(
 
 	if verdict.result == "Dodged" then
 		Net.VFX:FireAllClients(VFX.Dodged, attacker.model, victim.model)
-		self.HitResolved:Fire(attacker, victim, 0, "Dodged")
+		self.HitResolved:Fire(attacker, victim, 0, "Dodged", attackId)
 		return
 	end
 
@@ -201,7 +201,7 @@ function CombatService:_resolveHit(
 			Net.Combat:FireClient(victim.player, Net.CombatEvents.CounterReady, victim.counterUntil)
 		end
 		Net.VFX:FireAllClients(VFX.PerfectBlock, attacker.model, victim.model)
-		self.HitResolved:Fire(attacker, victim, 0, "PerfectBlock")
+		self.HitResolved:Fire(attacker, victim, 0, "PerfectBlock", attackId)
 		return
 	end
 
@@ -217,7 +217,7 @@ function CombatService:_resolveHit(
 			dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier * verdict.damageScale)
 		push(victim, pushDirection * attack.Knockback * Block.BlockedKnockbackScale, 0.12)
 		Net.VFX:FireAllClients(VFX.Block, attacker.model, victim.model, chip)
-		self.HitResolved:Fire(attacker, victim, chip, "Block")
+		self.HitResolved:Fire(attacker, victim, chip, "Block", attackId)
 		return
 	end
 
@@ -254,7 +254,7 @@ function CombatService:_resolveHit(
 	end
 
 	Net.VFX:FireAllClients(VFX.Hit, attacker.model, victim.model, attackId, damage, not stun.stunned)
-	self.HitResolved:Fire(attacker, victim, damage, "Hit")
+	self.HitResolved:Fire(attacker, victim, damage, "Hit", attackId)
 	if stun.poiseBroken and CombatState.IsAlive(victim) then
 		self.PoiseBroken:Fire(victim, attacker)
 	end

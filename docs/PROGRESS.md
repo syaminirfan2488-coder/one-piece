@@ -185,3 +185,53 @@ The new readability test caught a real defect during this stage: the Duelist's M
 - **Performance.** Telegraph parts replicate as normal parts. That is fine for the small counts here, but it needs checking on phones under StreamingEnabled.
 
 **9. Next task.** Studio playtest (SETUP "Fight enemies and the boss" + TEST_PLAN §2c). Report errors and balance feedback. Then Step 5b (Tidecaller) and Step 10 (quest, wired to `RewardService.EnemyDefeated` / `BossService.Defeated`).
+
+## Entry 5 — Stage 4: Saltmere Isle and the introductory quest
+
+**1. Objective.** Build the first playable tropical island, with a harbor, village, forest, enemy camp, treasure location and boss arena. Implement the introductory quest, integrate all existing systems, and keep the map optimised for mobile.
+
+**2. Files created.**
+- Server: `Map/IslandLayout`, `Services/NPCService`, `Services/QuestService`.
+- Shared: `Config/NPCConfig`, `Quest/QuestLogic`.
+- Client: `Controllers/QuestController`.
+- Tests: `Quest.spec`, `IslandLayout.spec`.
+- Docs: `docs/ISLAND_AND_QUEST.md`.
+
+**3. Files modified.**
+- `MapService`: rewritten to build from the layout, adding the village, forest, treasure, ship, paths, signs, NPC and quest markers, and a budget report.
+- `QuestConfig`: 7 steps, adding the Train step, dialogue, waypoints and stage rewards.
+- `CombatService`: `HitResolved` now also passes `attackId`.
+- `NPCFactory`: `ShowHealth` option.
+- `Net`: QuestActions and QuestEvents.
+- `PlayerDataService`: `PowerUnlocked` attribute.
+- `Types`, `PlayerConfig`.
+- `GameConfig`: v0.4.0, `Features.Quests = true`.
+- `UIController`: quest progress, dialogue box, quest reward panel.
+- `CombatController`: the skill-key message changes after the unlock.
+- Bootstraps, `default.project.json` (streaming radii), `Config.spec`, and docs (GDD, MILESTONES, SETUP, TEST_PLAN §2d, ARCHITECTURE, README).
+
+**4. Technical implementation.** See `docs/ISLAND_AND_QUEST.md`.
+- **Island as data.** The island is pure data, so it can be tested: zone separation, props kept off paths, aggro safety from the camp, and part and light budgets.
+- **Quest rules.** The rules are pure (`QuestLogic`). The server feeds them only server-validated events from the combat, reward, boss, NPC-prompt and zone systems.
+- **Exactly-once payment.** Rewards are paid only on an advance inside a single data mutation.
+
+**5. Dependencies.** No new external dependencies.
+
+**6. Tests executed (cloud, no Studio).** `scripts/verify.sh`:
+- StyLua ✅
+- Selene ✅ 0 errors, 0 warnings
+- Rojo build ✅
+- Unit tests ✅ **97/97** (16 new)
+
+The new layout tests caught two real errors during the stage, and both were fixed. The pirate camp extended past the plateau edge. Two village houses overlapped, and a third sat on the village–ring path.
+
+**7. Not yet verified — requires Studio and a phone.** TEST_PLAN §2d (4.1–4.13). **No Studio runtime test and no device test have been executed.** The part count (about 275 estimated) and FPS have not been measured on a device.
+
+**8. Remaining problems / risks.**
+- **Terrain painting.** Path and plaza materials are painted with 4-stud-voxel terrain fills. Edges may look blocky, or slightly change the ground height. Check visually.
+- **Roof wedges.** Roof orientation depends on Roblox's WedgePart convention (slope facing −Z). If roofs appear as a "V", flip the side sign in `buildHouse`.
+- **Quest pacing.** The quest assumes a solo pace of about 15–25 minutes, untested. The boss may be too hard for a level that low; see the Stage 3 balance note.
+- **Not built.** No weapon shop, and the arena has no flagship dressing.
+- **No early chest.** The chest can't be opened before step 4, and reports a lock instead.
+
+**9. Next task.** Playtest in Studio and on a phone (SETUP "Play the quest" + TEST_PLAN §2d). Then Step 5b: the Tidecaller skills, unlocked by this quest.

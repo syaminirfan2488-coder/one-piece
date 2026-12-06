@@ -17,7 +17,7 @@ describe("GameConfig", function()
 
 	it("keeps unbuilt features switched off and built ones on", function()
 		expectEqual(GameConfig.Features.Abilities, false, "Abilities")
-		expectEqual(GameConfig.Features.Quests, false, "Quests")
+		expectEqual(GameConfig.Features.Quests, true, "Quests (Stage 4)")
 		expectEqual(GameConfig.Features.Boss, true, "Boss (Stage 3)")
 	end)
 end)
@@ -123,18 +123,24 @@ describe("AbilityConfig", function()
 end)
 
 describe("QuestConfig", function()
-	it("FirstVoyage follows the designed 6-stage flow", function()
+	it("FirstVoyage follows the designed 7-step flow", function()
 		local quest = QuestConfig.Quests.FirstVoyage
 		local kinds = {}
 		for _, stage in quest.Stages do
 			table.insert(kinds, stage.Kind)
 		end
-		expectEqual(table.concat(kinds, ","), "Talk,Defeat,Discover,Enter,DefeatBoss,Talk", "stages")
+		expectEqual(table.concat(kinds, ","), "Talk,Train,Defeat,Discover,Enter,DefeatBoss,Talk", "stages")
 	end)
 
 	it("stages carry the data their kind needs", function()
-		local needs =
-			{ Talk = "NpcId", Defeat = "Count", Discover = "Target", Enter = "Target", DefeatBoss = "BossId" }
+		local needs = {
+			Talk = "NpcId",
+			Train = "AttackId",
+			Defeat = "Count",
+			Discover = "Target",
+			Enter = "Target",
+			DefeatBoss = "BossId",
+		}
 		for questId, quest in QuestConfig.Quests do
 			for index, stage in quest.Stages do
 				if not needs[stage.Kind] then

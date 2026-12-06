@@ -69,7 +69,7 @@ export type AbilityData = {
 	Knockdown: boolean?,
 }
 
-export type QuestStageKind = "Talk" | "Defeat" | "Discover" | "Enter" | "DefeatBoss"
+export type QuestStageKind = "Talk" | "Train" | "Defeat" | "Discover" | "Enter" | "DefeatBoss"
 
 export type QuestStage = {
 	Kind: QuestStageKind,
@@ -79,6 +79,11 @@ export type QuestStage = {
 	Count: number?,
 	Target: string?,
 	BossId: string?,
+	AttackId: string?,
+	Waypoint: string?,
+	Dialogue: { string }?,
+	Reward: { Exp: number?, Coins: number? }?,
+	Done: string?,
 }
 
 export type PlayerData = {
@@ -88,7 +93,7 @@ export type PlayerData = {
 	Coins: number,
 	Weapon: string,
 	UnlockedAbilities: { [string]: boolean },
-	Quests: { [string]: { Stage: number, Completed: boolean } },
+	Quests: { [string]: { Stage: number, Completed: boolean, Progress: number? } },
 	Stats: { EnemiesDefeated: number, BossesDefeated: number },
 }
 

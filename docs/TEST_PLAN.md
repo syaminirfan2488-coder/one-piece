@@ -68,6 +68,23 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 | 3.14 | 2 players: one deals a single hit, the other the rest | Only the player above 5 % of damage is paid. |
 | 3.15 | Performance | Server Script Activity: EnemyService + BossService well under 3 % with all enemies active. |
 
+### 2d. Stage 4 — island and quest
+| ID | Steps | Expected |
+|---|---|---|
+| 4.1 | Play | Output: `[MapService] Saltmere Isle built: N parts, M lights` with N ≤ 700, M ≤ 16. No yellow budget warning. |
+| 4.2 | Look around from the pier | Wrecked ship beside the pier, Wren in front of a hut, harbor sign, dirt path inland; waypoint diamond over Wren with distance. |
+| 4.3 | Walk each path | Village (6 houses, well, stalls), ring, camp (west), forest (east), arena (north). No floating/buried props, roofs are pitched (not V-shaped), doors face the plaza. |
+| 4.4 | Talk to Wren (E / tap) | 4 lines of dialogue; tapping finishes/advances; tracker → "2/7 Finish a full 4-hit combo..."; waypoint moves to the ring. Talking again: an ambient line. |
+| 4.5 | 4-hit combo on a Training Dummy | Toast, +60 EXP, step 3/7, waypoint at the camp. Combos on the Guard Dummy do not count. |
+| 4.6 | Kill Deckhands | Tracker counts (1/5)...(5/5); Duelist/Brute kills don't count; at 5 the toast hints at the forest. |
+| 4.7 | Search the chest | Before step 4: "rusted lock" message, nothing granted. On step 4: TREASURE FOUND banner, +120 EXP +150 Coins, step 5/7. Searching again: lock message, no second reward. |
+| 4.8 | Walk into the arena | Step 6/7 immediately (and the boss intro starts). |
+| 4.9 | Defeat the boss | Step 7/7, waypoint back to Wren. |
+| 4.10 | Talk to Wren | Dialogue, QUEST COMPLETE banner, reward panel with +600 EXP +500 Coins and "POWER AWAKENED: TIDECALLER". Pressing Z afterwards: "Tidecaller awakened..." |
+| 4.11 | Rejoin (published place) mid-quest | Tracker resumes at the same step and count. |
+| 4.12 | Phone / device emulator | Dialogue box, tracker and boss bar never overlap the thumbstick or buttons; Talk/Search prompts are tappable; waypoint readable. |
+| 4.13 | Performance (phone) | MicroProfiler / Shift+F5: ≥ 30 FPS on a low-end phone, 60 on mid-tier around the village and forest. |
+
 ## 3. Mobile (Studio device emulator + one real phone)
 | ID | Check | Expected |
 |---|---|---|

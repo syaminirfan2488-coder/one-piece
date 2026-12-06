@@ -67,16 +67,18 @@ repo/                                   Roblox place
 │  ├─ shared/                     ──►   ReplicatedStorage.Shared
 │  │  ├─ Types.luau
 │  │  ├─ Config/  GameConfig · CombatConfig · PlayerConfig · AbilityConfig · QuestConfig
-│  │  │           EnemyConfig · BossConfig
+│  │  │           EnemyConfig · BossConfig · NPCConfig
 │  │  │           AnimationConfig · SoundConfig · InputConfig · Theme · VFXConfig
 │  │  ├─ Combat/  AttackRegistry · AttackResolver · DefenseResolver · Physics
+│  │  ├─ Quest/   QuestLogic
 │  │  └─ Utilities/ Net · Signal · Trove · Pool · RateLimiter · Time · ModelUtil
 │  ├─ server/                     ──►   ServerScriptService.Server
 │  │  ├─ Bootstrap.server.luau
 │  │  ├─ Services/ AntiExploitService · PlayerDataService · MapService
 │  │  │            CharacterService · CombatService · EnemyService
-│  │  │            RewardService · BossService
-│  │  │            (+ AbilityService, QuestService — later steps)
+│  │  │            RewardService · BossService · NPCService · QuestService
+│  │  │            (+ AbilityService — Step 5b)
+│  │  ├─ Map/      IslandLayout (pure data)
 │  │  ├─ AI/       AIUtil · EnemyBrain · DummyBrains · BossLogic
 │  │  ├─ Combat/   CombatState · Hitbox · Telegraph
 │  │  └─ Utilities/ Validate · WeaponBuilder · NPCFactory · RewardCalculator
@@ -84,7 +86,7 @@ repo/                                   Roblox place
 │     ├─ Bootstrap.client.luau
 │     ├─ Controllers/ InputController · AnimationController · AudioController
 │     │               VFXController · CameraController · MovementController
-│     │               UIController · CombatController · EncounterController
+│     │               UIController · CombatController · EncounterController · QuestController
 │     └─ Animation/ ProceduralPoses
 │                                        ReplicatedStorage.Remotes (5 remotes, project file)
 │                                        ServerStorage.Assets/{EnemyModels,BossModels,Weapons}
@@ -105,7 +107,8 @@ Deviations from the suggested structure, and why:
 - **No `CameraController`/`InputController` split from a separate "Controller" folder** — all client controllers share one folder with one bootstrap and explicit order.
 - **`CombatState` and `Hitbox` are modules, not services** — they hold no lifecycle, only data and queries.
 - **`Map` is not declared in the project file** — an existing `Workspace.Map` tells MapService a hand-built map is present, so declaring it would stop island generation.
-- **Ability/Quest services are not stubbed** — each is added with its step (their data already lives in `AbilityConfig`/`QuestConfig`), avoiding dead code.
+- **The island is data** (`Map/IslandLayout`) so its layout rules and mobile budget are unit-tested.
+- **Ability service is not stubbed** — each is added with its step (their data already lives in `AbilityConfig`/`QuestConfig`), avoiding dead code.
 - **`server/AI/` holds brains, not services** — EnemyService owns the tick loop; brains are plain tables registered by name (BossService registers the boss brain).
 - **`VFXEvent` (unreliable) added** — cosmetic traffic must not compete with reliable gameplay messages.
 
@@ -130,7 +133,10 @@ RewardService      ─► EnemyService.Died, PlayerDataService, RewardCalculator
 BossService        ─► EnemyService (spawn, brain registry, Died/Staggered), CombatService,
                       RewardService.Grant, MapService markers, BossLogic, BossConfig
 (Step 5)  AbilityService ─► CombatService, CharacterService (energy), AntiExploitService
-(Step 10) QuestService   ─► RewardService.EnemyDefeated, BossService.Defeated, PlayerDataService
+MapService         ─► Map/IslandLayout
+NPCService         ─► MapService markers, NPCFactory, NPCConfig
+QuestService       ─► NPCService.Interacted, CombatService.HitResolved, RewardService.EnemyDefeated,
+                      MapService (markers/waypoints), PlayerDataService, QuestLogic, QuestConfig
 ```
 **Client**
 ```
@@ -142,5 +148,6 @@ MovementController ─► Camera, Animation, Audio, VFX, Input
 UIController ─► Input, Movement
 CombatController ─► all of the above + AttackResolver (shared)
 EncounterController ─► Animation, Camera, UI, VFX (telegraph fills, boss flow, rewards)
+QuestController ─► Audio, Camera, UI, VFX (tracker, waypoint, dialogue, quest complete)
 ```
 **Build-step dependencies:** 3 Movement/Camera → 4 Combat → 5 Animation/Hitbox → 6 Defence → 7 Enemies → 8 Boss → 9 Island → 10 Quests → 11 UI → 12 Persistence/MP → 13 Polish → 14 QA. Steps 2–6 are implemented as one vertical slice because they share the same code paths.

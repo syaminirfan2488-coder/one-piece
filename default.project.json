@@ -70,6 +70,8 @@
     "Workspace": {
       "$properties": {
         "StreamingEnabled": true,
+        "StreamingTargetRadius": 360,
+        "StreamingMinRadius": 128,
         "Gravity": 196.2
       },
       "Enemies": {

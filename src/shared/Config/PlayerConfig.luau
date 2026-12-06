@@ -34,7 +34,7 @@ PlayerConfig.DataTemplate = {
 	Coins = 0,
 	Weapon = "Cutlass",
 	UnlockedAbilities = {},
-	Quests = {}, -- [questId] = { Stage = number, Completed = boolean }
+	Quests = {}, -- [questId] = { Stage = number, Completed = boolean, Progress = number }
 	Stats = { EnemiesDefeated = 0, BossesDefeated = 0 },
 }
 

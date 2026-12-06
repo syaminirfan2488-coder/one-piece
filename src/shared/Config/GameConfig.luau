@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local GameConfig = {
 	Codename = "Project Grand Line", -- internal codename; choose an original public title before release
 	Chapter = "The First Voyage",
-	Version = "0.3.0",
+	Version = "0.4.0",
 
 	IsStudio = RunService:IsStudio(),
 
@@ -17,7 +17,7 @@ local GameConfig = {
 	-- reaches players.
 	Features = {
 		Abilities = false, -- Step 5
-		Quests = false, -- Step 10
+		Quests = true, -- Stage 4: The First Voyage
 		Boss = true, -- Step 8 (Stage 3): Iron Captain encounter
 	},
 

@@ -33,6 +33,19 @@ Net.CombatActions = table.freeze({
 	Dodge = "Dodge",
 })
 
+-- Client -> server requests on QuestRemote.
+Net.QuestActions = table.freeze({
+	Sync = "Sync", -- ask for the current quest state (sent once after the client boots)
+})
+
+-- Server -> client messages on QuestRemote.
+Net.QuestEvents = table.freeze({
+	Update = "Update", -- (QuestView) tracker + waypoint
+	Dialogue = "Dialogue", -- (speaker, { lines })
+	Discovered = "Discovered", -- (targetId) play the local "found it" moment
+	Completed = "Completed", -- (summary) quest complete screen
+})
+
 -- Server -> client messages on CombatRemote.
 Net.CombatEvents = table.freeze({
 	Knockback = "Knockback",

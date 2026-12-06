@@ -24,6 +24,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AbilityConfig = require(ReplicatedStorage.Shared.Config.AbilityConfig)
 local PlayerConfig = require(ReplicatedStorage.Shared.Config.PlayerConfig)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Signal = require(ReplicatedStorage.Shared.Utilities.Signal)
@@ -106,6 +107,7 @@ local function syncAttributes(player: Player, data: PlayerData)
 	player:SetAttribute("Exp", data.Exp)
 	player:SetAttribute("ExpToNext", PlayerConfig.ExpToNext(data.Level))
 	player:SetAttribute("Coins", data.Coins)
+	player:SetAttribute("PowerUnlocked", data.UnlockedAbilities[AbilityConfig.PowerId] == true)
 
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then

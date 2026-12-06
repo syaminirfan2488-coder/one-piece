@@ -21,6 +21,7 @@ export type RigOptions = {
 	WalkSpeed: number?,
 	MaxHealth: number?,
 	ShowNameplate: boolean?,
+	ShowHealth: boolean?, -- default true; friendly NPCs hide the bar
 	Title: string?,
 }
 
@@ -57,7 +58,7 @@ local function fromDescription(options: RigOptions): Model?
 	return result
 end
 
-local function addNameplate(model: Model, humanoid: Humanoid, title: string?)
+local function addNameplate(model: Model, humanoid: Humanoid, title: string?, showHealth: boolean)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 
 	local head = model:FindFirstChild("Head")
@@ -82,6 +83,11 @@ local function addNameplate(model: Model, humanoid: Humanoid, title: string?)
 	label.Text = if title then `{model.Name}  <font color="#DEB252">{title}</font>` else model.Name
 	label.RichText = true
 	label.Parent = gui
+
+	if not showHealth then
+		gui.Parent = head
+		return
+	end
 
 	local back = Instance.new("Frame")
 	back.Name = "HealthBack"
@@ -124,7 +130,7 @@ function NPCFactory.Create(options: RigOptions): Model?
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 
 	if options.ShowNameplate ~= false then
-		addNameplate(model, humanoid, options.Title)
+		addNameplate(model, humanoid, options.Title, options.ShowHealth ~= false)
 	end
 	return model
 end
