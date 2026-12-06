@@ -99,7 +99,7 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 | 3.10 | Rotate the phone / resize the emulator / Studio window | Layout re-flows immediately, no overlaps. |
 | 3.11 | Touch laptop: use keyboard, then touch, then keyboard | Controls swap each time; WASD works again after touching. |
 | 3.12 | Gamepad | Action bar hints change to B / Y / D-pad. |
-| 3.13 | Boss fight on a phone | Boss bar in the centre column, readable; banner/reward panel never cover buttons; CONTINUE tappable. |
+| 3.13 | Boss fight on a phone | Compact boss HUD in the top strip, readable, clear of every button; banner/reward panel never cover buttons; CONTINUE tappable. |
 | 3.4 | Particle load | VFX quality "Low" auto-selected; dense fight stays ≥ 50 FPS on a mid-range phone (MicroProfiler). |
 
 ## 4. Multiplayer (Studio → Test → 2–3 players)
@@ -133,3 +133,17 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 
 ## 7. Performance budget
 Server heartbeat < 2 ms with 3 players + 10 enemies; client 60 FPS PC, ≥ 50 FPS mid-range phone in combat; remote traffic < 5 KB/s per player in combat. Measure with MicroProfiler and the Network stats panel — no numbers have been measured yet.
+
+## Boss HUD (docs/BOSS_HUD.md)
+
+| # | Test | Expected |
+|---|---|---|
+| H.1 | Enter the arena | HUD slides in: portrait (live render of the Iron Captain), LV 18, BOSS · ISLAND WARLORD, name types in, HP fills, phase 1 medallion, threat HIGH, Immune icon during the intro |
+| H.2 | Hit the boss | Fill drops, amber chip drains after a beat, numbers count down; big hits flash and shake the bar |
+| H.3 | Break its poise | Gold poise line empties; Staggered icon with a draining cooldown |
+| H.4 | Cross 66 % / 33 % | Medallion rolls to 2 / 3 with burst, segment fills, gold sweep, portrait ring; threat SEVERE / EXTREME; Fury and Haste light up with +% badges |
+| H.5 | Hover / tap an icon | Tooltip with name, state and description; clicking over icons still attacks |
+| H.6 | Kill the boss | HP drains, portrait greys, DEFEATED stamp; HUD exits after the VICTORY banner |
+| H.7 | Leave the arena / boss resets | HUD exits cleanly; re-entering shows it again |
+| H.8 | Join mid-fight (2 players) | Correct phase, HP and threat without a phase animation |
+| H.9 | PC 1280×720, 1920×1080, 800×600 window; phone emulator 667×375, 844×390; iPad | Full variant on PC/tablet, compact on phones; nothing overlaps; text legible |

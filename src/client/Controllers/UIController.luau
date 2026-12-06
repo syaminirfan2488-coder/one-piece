@@ -6,8 +6,10 @@
 	                 action/skill bar (PC/gamepad), combo counter, counter
 	                 prompt, toasts, screen flash
 	  QuestUI        quest tracker (stage n/N + objective), NPC dialogue box
-	  BossUI         boss name, title, health bar with phase markers, poise
-	                 (stagger) bar, phase label; banners; reward screen
+	  BossUI         cinematic boss HUD (Client/UI/BossHUD: portrait, name,
+	                 title, level/type, status icons, HP bar with poise and
+	                 phase ticks, phase medallion, threat); banners; reward
+	                 screen
 	  MobileControls virtual joystick + touch buttons (TouchController)
 
 	Where everything goes is decided by Shared/UI/UILayout from the safe-area
@@ -24,13 +26,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Time = require(ReplicatedStorage.Shared.Utilities.Time)
 local UIConfig = require(ReplicatedStorage.Shared.Config.UIConfig)
 local UILayout = require(ReplicatedStorage.Shared.UI.UILayout)
 
+local BossHUD = require(script.Parent.Parent.UI.BossHUD)
 local InputController = require(script.Parent.InputController)
 local TouchController = require(script.Parent.TouchController)
 
@@ -49,7 +51,15 @@ local toastOrder = 0
 -- Panels positioned by UILayout. "fixed" panels keep their base size and
 -- scale to fit their rect; "flex" panels take the rect's width (and height,
 -- unless auto-sized) at the HUD scale.
-type Placed = { frame: GuiObject, scale: UIScale, mode: string, autoHeight: boolean }
+-- onVariant: called with the base-size name when the layout picks a variant
+-- (e.g. the compact boss HUD on phones).
+type Placed = {
+	frame: GuiObject,
+	scale: UIScale,
+	mode: string,
+	autoHeight: boolean,
+	onVariant: ((string) -> ())?,
+}
 local placed: { [string]: Placed } = {}
 local currentLayout: UILayout.Layout? = nil
 local reportedSizes: { [string]: boolean } = {}
@@ -158,13 +168,14 @@ local function screenGui(name: string, order: number): ScreenGui
 	})
 end
 
-local function place(name: string, frame: GuiObject, mode: string)
+local function place(name: string, frame: GuiObject, mode: string, onVariant: ((string) -> ())?)
 	frame.AnchorPoint = Vector2.zero
 	placed[name] = {
 		frame = frame,
 		scale = create("UIScale", { Parent = frame }),
 		mode = mode,
 		autoHeight = frame.AutomaticSize == Enum.AutomaticSize.Y,
+		onVariant = onVariant,
 	}
 end
 
@@ -497,69 +508,17 @@ local function buildDialogue(gui: ScreenGui)
 	refs.Dialogue = root
 end
 
-local function buildBossBar(gui: ScreenGui)
-	local root = create("Frame", {
-		Name = "BossBar",
-		Size = UDim2.fromOffset(540, 64),
-		BackgroundTransparency = 1,
-		Visible = false,
-		Parent = gui,
-	})
-	place("BossBar", root, "flex")
-	refs.BossName = label({
-		Text = "",
-		Size = UDim2.new(1, 0, 0, 18),
-		TextSize = 16,
-		Font = Theme.FontDisplay,
-		TextColor3 = Theme.GoldBright,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = root,
-	})
-	local back, fill, lag =
-		bar(root, "Health", UDim2.fromOffset(0, 22), UDim2.new(1, 0, 0, 14), Theme.Boss, Theme.HealthLag)
-	back:FindFirstChildOfClass("UICorner"):Destroy()
-	stroke(Theme.Gold, 1.5, 0.2).Parent = back
-	refs.BossBar, refs.BossFill, refs.BossLag = root, fill, lag
+-- Cinematic boss HUD (Client/UI/BossHUD). Laid out as a "fixed" panel: the
+-- layout picks the full or compact variant and scales it uniformly.
+local function buildBossHUD(gui: ScreenGui)
+	local hud = BossHUD.new(gui)
+	refs.BossHUD = hud
+	place("BossBar", hud.Root, "fixed", function(variant)
+		hud:SetVariant(variant)
+	end)
+end
 
-	-- Phase thresholds as gold ticks on the health bar.
-	for _, phase in BossConfig.Phases do
-		if phase.HealthAbove > 0 then
-			create("Frame", {
-				Name = "PhaseTick",
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.fromScale(phase.HealthAbove, 0),
-				Size = UDim2.new(0, 2, 1, 0),
-				BackgroundColor3 = Theme.GoldBright,
-				BorderSizePixel = 0,
-				ZIndex = 3,
-				Parent = back,
-			})
-		end
-	end
-
-	-- Poise: when it empties the boss staggers.
-	local _, poiseFill =
-		bar(root, "Poise", UDim2.new(0.2, 0, 0, 40), UDim2.new(0.6, 0, 0, 5), Theme.GoldBright)
-	refs.BossPoise = poiseFill
-	refs.BossPhase = label({
-		Text = "",
-		Position = UDim2.fromOffset(0, 47),
-		Size = UDim2.new(0.5, 0, 0, 14),
-		TextSize = 12,
-		Font = Theme.FontBold,
-		TextColor3 = Theme.Gold,
-		Parent = root,
-	})
-	refs.BossTitle = label({
-		Text = "",
-		Position = UDim2.new(0.5, 0, 0, 47),
-		Size = UDim2.new(0.5, 0, 0, 14),
-		TextSize = 12,
-		TextColor3 = Theme.TextDim,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = root,
-	})
-
+local function buildBanner(gui: ScreenGui)
 	-- Banner text shrinks (TextScaled) to fit narrow phone centre columns.
 	local banner = create("Frame", {
 		Name = "BannerHolder",
@@ -771,7 +730,11 @@ local function applyLayout()
 		entry.frame.Visible = if name == "ActionBar" then r ~= nil else entry.frame.Visible
 		if r then
 			entry.frame.Position = UDim2.fromOffset(r.x, r.y)
-			local baseSize = UIConfig.Panels[name]
+			local variant = layout.variants[name] or name
+			if entry.onVariant then
+				entry.onVariant(variant)
+			end
+			local baseSize = UIConfig.Panels[variant]
 			if entry.mode == "fixed" then
 				local scale = math.min(r.w / baseSize[1], r.h / baseSize[2])
 				entry.scale.Scale = scale
@@ -1074,61 +1037,26 @@ function UIController:HideDialogue()
 	refs.Dialogue.Visible = false
 end
 
-local bossConnections: { RBXScriptConnection } = {}
 local bannerToken, rewardToken = 0, 0
 
-local function clearBossConnections()
-	for _, connection in bossConnections do
-		connection:Disconnect()
-	end
-	table.clear(bossConnections)
+-- Boss HUD API (presentation only; EncounterController drives it from the
+-- server's BossStart / BossPhase / BossEnd events).
+function UIController:ShowBoss(model: Model, displayName: string, title: string?, phaseCount: number?)
+	refs.BossHUD:Show(model, { name = displayName, title = title, phaseCount = phaseCount })
 end
 
-function UIController:ShowBoss(model: Model, displayName: string, title: string?)
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
-	clearBossConnections()
-	refs.BossName.Text = string.upper(displayName)
-	refs.BossTitle.Text = title or ""
-	refs.BossPhase.Text = ""
-	refs.BossBar.Visible = true
-
-	local function updatePoise()
-		local poise, maxPoise = model:GetAttribute("Poise"), model:GetAttribute("MaxPoise")
-		local ratio = if type(poise) == "number"
-				and type(maxPoise) == "number"
-				and maxPoise > 0
-			then math.clamp(poise / maxPoise, 0, 1)
-			else 0
-		TweenService:Create(refs.BossPoise, Theme.TweenFast, { Size = UDim2.fromScale(ratio, 1) }):Play()
-	end
-	table.insert(bossConnections, model:GetAttributeChangedSignal("Poise"):Connect(updatePoise))
-	table.insert(bossConnections, model:GetAttributeChangedSignal("MaxPoise"):Connect(updatePoise))
-	updatePoise()
-	local function update()
-		local ratio = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
-		TweenService:Create(refs.BossFill, Theme.TweenFast, { Size = UDim2.fromScale(ratio, 1) }):Play()
-		TweenService:Create(
-			refs.BossLag,
-			TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.3),
-			{
-				Size = UDim2.fromScale(ratio, 1),
-			}
-		):Play()
-	end
-	table.insert(bossConnections, humanoid.HealthChanged:Connect(update))
-	update()
+-- animate: play the phase-change effect (false when syncing a late joiner).
+function UIController:SetBossPhase(index: number, name: string, total: number?, animate: boolean?)
+	refs.BossHUD:SetPhase(index, name, total, animate == true)
 end
 
-function UIController:SetBossPhase(index: number, name: string, total: number?)
-	refs.BossPhase.Text = if total then `{string.upper(name)}  ({index}/{total})` else string.upper(name)
+-- Defeat animation; the HUD stays up until HideBoss.
+function UIController:BossDefeated()
+	refs.BossHUD:Defeated()
 end
 
 function UIController:HideBoss()
-	clearBossConnections()
-	refs.BossBar.Visible = false
+	refs.BossHUD:Hide()
 end
 
 -- Large centred announcement (boss name, phase change, defeat).
@@ -1211,7 +1139,8 @@ function UIController:Init()
 	buildDialogue(questUI)
 
 	local bossUI = screenGui("BossUI", 3)
-	buildBossBar(bossUI)
+	buildBossHUD(bossUI)
+	buildBanner(bossUI)
 	buildRewardPanel(bossUI)
 
 	buildFlash()

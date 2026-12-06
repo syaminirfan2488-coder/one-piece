@@ -25,6 +25,8 @@ globals:
     any: true
   UDim2:
     any: true
+  Font:
+    any: true
   Enum:
     any: true
   TweenInfo:

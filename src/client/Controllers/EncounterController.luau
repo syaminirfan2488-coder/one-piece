@@ -7,7 +7,8 @@
 	    grows from the centre (circle) or the start (lane) and reaches the
 	    edge exactly when the attack lands (server time "LandsAt"). Get out
 	    before the fill completes.
-	  * Boss: bar + phase label on BossStart, intro banner and roar with a
+	  * Boss: cinematic boss HUD (UI/BossHUD via UIController) on BossStart,
+	    intro banner and roar with a
 	    soft camera focus (never takes control), phase-change banner, defeat
 	    sequence, then the reward screen.
 	  * Normal enemy rewards: a toast.
@@ -99,6 +100,7 @@ end
 
 local defeatShownAt = 0
 local bossModel: Model? = nil
+local bossName: string? = nil
 
 local function roar(model: Model)
 	AnimationController:Play(model, "Roar")
@@ -119,10 +121,13 @@ local function onBossStart(
 		return
 	end
 	bossModel = model
-	UIController:ShowBoss(model, displayName, if type(title) == "string" then title else nil)
-	UIController:SetBossPhase(
-		1,
-		BossConfig.Phases[1].Name,
+	bossName = displayName
+	-- The HUD reads the current phase, level, type, portrait and threat from
+	-- the boss model's attributes; a later BossPhase event keeps it in step.
+	UIController:ShowBoss(
+		model,
+		displayName,
+		if type(title) == "string" then title else nil,
 		if type(phaseCount) == "number" then phaseCount else nil
 	)
 	if type(intro) == "number" and intro > 0 then
@@ -139,8 +144,11 @@ local function onBossPhase(model: Model?, index: number, name: string, duration:
 		return
 	end
 	local hasModel = typeof(model) == "Instance" and (model :: Instance):IsA("Model")
-	UIController:SetBossPhase(index, name, #BossConfig.Phases)
-	if type(duration) == "number" and duration > 0 then
+	local animate = type(duration) == "number" and duration > 0
+	-- Phase count stays what BossStart said; only animate real transitions
+	-- (duration 0 = syncing a player who joined mid-fight).
+	UIController:SetBossPhase(index, name, nil, animate)
+	if animate then
 		local sub = if index >= #BossConfig.Phases
 			then "Final phase - new attack: Anchorfall"
 			else "Faster, harder to stagger"
@@ -156,9 +164,10 @@ end
 local function onBossEnd(model: Model, reason: string)
 	if reason == "Defeated" then
 		defeatShownAt = os.clock()
+		UIController:BossDefeated()
 		UIController:Banner(
 			"VICTORY",
-			`{if model then model.Name else "The boss"} has fallen`,
+			`{bossName or (if model then model.Name else "The boss")} has fallen`,
 			Theme.GoldBright,
 			DEFEAT_SEQUENCE
 		)
@@ -178,7 +187,7 @@ local function onBossEnd(model: Model, reason: string)
 	UIController:HideBoss()
 	bossModel = nil
 	if reason == "Reset" then
-		UIController:Notify("The Iron Captain returns to his post...", Theme.TextDim)
+		UIController:Notify(`{bossName or "The boss"} returns to its post...`, Theme.TextDim)
 	elseif reason == "Left" then
 		UIController:Notify("You left the arena", Theme.TextDim)
 	end

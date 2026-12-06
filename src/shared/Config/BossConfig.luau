@@ -20,6 +20,18 @@ BossConfig.Id = "IronCaptain"
 BossConfig.DisplayName = "The Iron Captain"
 BossConfig.Title = "Scourge of the Saltmere Shallows"
 
+-- Boss HUD presentation (read by BossService and copied onto the boss model
+-- as attributes, so the client HUD never hardcodes a particular boss).
+BossConfig.Presentation = {
+	Level = 18,
+	Type = "Island Warlord",
+	-- Portrait image, e.g. "rbxassetid://1234567890". Leave empty to render a
+	-- live 3D portrait of the boss rig itself (see docs/BOSS_HUD.md).
+	Portrait = "",
+	-- Threat shown on the HUD per phase (1 = Low ... 5 = Extreme).
+	ThreatByPhase = { 3, 4, 5 },
+}
+
 BossConfig.Arena = {
 	Radius = 34, -- players inside this radius of the arena centre are "in the fight"
 	ResetGrace = 6, -- seconds with no living participant in the arena before the boss resets

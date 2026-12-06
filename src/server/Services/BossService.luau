@@ -136,6 +136,26 @@ local function applyPhase(index: number)
 	enemy.state.humanoid.WalkSpeed = phase.WalkSpeed
 	CombatState.SetPoise(enemy.state, phase.Poise, phase.Poise)
 	enemy.model:SetAttribute("BossPhase", index)
+	-- Presentation only (boss HUD status icons and threat); gameplay reads the
+	-- values above, never these attributes.
+	enemy.model:SetAttribute("BossDamageMultiplier", phase.DamageMultiplier)
+	enemy.model:SetAttribute("BossSpeedScale", phase.WindupScale)
+	enemy.model:SetAttribute("BossThreat", BossConfig.Presentation.ThreatByPhase[index])
+end
+
+-- Static boss HUD data, copied onto the model so the client HUD is driven by
+-- the boss itself rather than by a hardcoded boss.
+local function applyPresentation(model: Model)
+	local presentation = BossConfig.Presentation
+	local thresholds = {}
+	for i = 1, #BossConfig.Phases - 1 do
+		table.insert(thresholds, tostring(BossConfig.Phases[i].HealthAbove))
+	end
+	model:SetAttribute("BossLevel", presentation.Level)
+	model:SetAttribute("BossType", presentation.Type)
+	model:SetAttribute("BossPortrait", presentation.Portrait)
+	model:SetAttribute("BossPhaseCount", #BossConfig.Phases)
+	model:SetAttribute("BossPhaseThresholds", table.concat(thresholds, ","))
 end
 
 -- Pattern steps (run inside a pattern coroutine) ------------------------------
@@ -412,6 +432,7 @@ local function spawnBoss()
 	encounter.emptySince = nil
 	cancelPattern()
 	if encounter.enemy then
+		applyPresentation(encounter.enemy.model)
 		applyPhase(1)
 		CombatState.SetInvulnerable(encounter.enemy.state, true)
 		local humanoid = encounter.enemy.state.humanoid

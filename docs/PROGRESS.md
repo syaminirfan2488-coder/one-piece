@@ -352,3 +352,41 @@ A Luau type check (`luau-lsp`) could not be run: the environment refused to exec
 - Joystick coordinate spaces on notched phones are unverified.
 
 **9. Next task.** Run AUDIT.md §4 in Studio and on a phone, then fix what it finds before new content.
+
+---
+
+## Entry 8 — Cinematic boss HUD
+
+**1. Objective.** Replace the boss bar with a cinematic, modular boss encounter HUD: portrait, level, type, name, title, status icons, an ornamental HP bar, phase indicator and threat. It must work on PC and mobile, and gameplay must stay untouched.
+
+**2. Files created.**
+- `src/client/UI/BossHUD/{init,Kit,Portrait,HealthBar,PhaseIndicator,StatusIcons}.luau`
+- `src/shared/Config/BossHUDConfig.luau`, `src/shared/UI/BossHUDModel.luau`
+- `tests/BossHUD.spec.luau`
+- `tools/ui-preview/{bosshud.luau,bosshud_render.js,bosshud.sh}`
+- `docs/BOSS_HUD.md`, `docs/bosshud-preview.png`
+
+**3. Files modified.**
+- `UIController`: boss bar replaced by BossHUD; layouts can now pick variants. API: `ShowBoss`, `SetBossPhase`, new `BossDefeated`, `HideBoss`.
+- `EncounterController`: passes phase count and an animate flag, plays the defeat animation, and no longer hardcodes the boss name in its messages.
+- `BossService`: presentation attributes only.
+- `BossConfig.Presentation`.
+- `UIConfig`: boss HUD sizes and phone limits.
+- `UILayout`: variant choice; on phones the HUD goes in the top strip and is fitted around the buttons.
+- `tools/lint/roblox_lite.yml`: adds `Font`.
+- Docs: `UI.md`, `TEST_PLAN.md`.
+
+**4. Technical implementation.** See `docs/BOSS_HUD.md`.
+
+**6. Tests executed (cloud, no Studio).**
+- `scripts/verify.sh`: StyLua ✅, Selene (offline std) ✅, Rojo build ✅, unit tests ✅ **171/171**.
+- `tools/ui-preview/bosshud.sh`: the real HUD modules ran on a mock engine through 5 fight states plus hide and missing-Humanoid checks, with no errors. Preview image produced.
+
+**7. Not yet verified.** See BOSS_HUD.md, "Testing status", and TEST_PLAN H.1–H.9. **No Studio runtime test and no device test have been executed.**
+
+**8. Remaining problems.**
+- Status icons use text glyphs until icon assets are uploaded.
+- Portrait framing of the ViewportFrame camera is untuned.
+- Tooltips only align correctly while the HUD is unrotated.
+
+**9. Next task.** Run TEST_PLAN H.1–H.9 in Studio and on a phone, then tune portrait framing and fonts.
