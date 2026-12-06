@@ -20,6 +20,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AttackResolver = require(ReplicatedStorage.Shared.Combat.AttackResolver)
+local DefenseResolver = require(ReplicatedStorage.Shared.Combat.DefenseResolver)
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
 local ModelUtil = require(ReplicatedStorage.Shared.Utilities.ModelUtil)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
@@ -119,100 +120,109 @@ local function dealDamage(attacker: State, victim: State, amount: number): numbe
 	return dealt
 end
 
-local function guardBreak(attacker: State, victim: State, attack: AttackData)
+local function guardBreak(attacker: State, victim: State, attack: AttackData, damageScale: number)
 	CombatState.SetBlocking(victim, false)
 	CombatState.SetGuard(victim, 0)
 	victim.lastGuardDamage = Time.now()
 	CombatState.Stun(victim, Block.GuardBreakStun)
-	local damage = dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier * 0.5)
+	local damage = dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier * damageScale)
 	Net.VFX:FireAllClients(VFX.GuardBreak, attacker.model, victim.model, damage)
 	CombatService.HitResolved:Fire(attacker, victim, damage, "GuardBreak")
 end
 
--- Resolves one attack connecting with one victim.
-function CombatService:ApplyHit(attacker: State, victim: State, attackId: string, attack: AttackData)
-	if not CombatState.IsAlive(victim) or not canDamage(attacker, victim) then
+-- Seconds of ping we wait for before resolving a hit on this victim (players only).
+local function latencyAllowance(state: State): number
+	local player = state.player
+	if not player then
+		return 0
+	end
+	local ok, ping = pcall(player.GetNetworkPing, player)
+	if not ok or type(ping) ~= "number" or ping ~= ping then
+		return 0
+	end
+	return math.clamp(ping, 0, CombatConfig.Network.MaxLatencyCompensation)
+end
+
+-- Applies a verdict from DefenseResolver. hitTime is when the hitbox connected.
+function CombatService:_resolveHit(
+	attacker: State,
+	victim: State,
+	attackId: string,
+	attack: AttackData,
+	hitTime: number
+)
+	if not CombatState.IsAlive(victim) or not attacker.model.Parent then
 		return
 	end
 	local now = Time.now()
-
-	-- 1. Dodge i-frames
-	if now < victim.iframesUntil then
-		Net.VFX:FireAllClients(VFX.Dodged, attacker.model, victim.model)
-		self.HitResolved:Fire(attacker, victim, 0, "Dodged")
-		return
-	end
 
 	local toAttacker = ModelUtil.flat(attacker.root.Position - victim.root.Position)
 	local pushDirection = -toAttacker
 	if pushDirection == Vector3.zero then
 		pushDirection = ModelUtil.flat(attacker.root.CFrame.LookVector)
 	end
-	local facingAttacker = ModelUtil.flat(victim.root.CFrame.LookVector):Dot(toAttacker) > Block.FrontAngleDot
 
-	-- 2. Blocking (only from the front)
-	if victim.blocking and facingAttacker then
-		if now - victim.blockStart <= Block.PerfectWindow then
-			-- Perfect block: attacker is staggered, defender earns a counter.
-			CombatState.Stun(attacker, Block.PerfectAttackerStun)
-			victim.counterUntil = now + Block.CounterWindow
-			victim.model:SetAttribute("CounterUntil", victim.counterUntil)
-			if victim.player then
-				Net.Combat:FireClient(victim.player, Net.CombatEvents.CounterReady, victim.counterUntil)
-			end
-			Net.VFX:FireAllClients(VFX.PerfectBlock, attacker.model, victim.model)
-			self.HitResolved:Fire(attacker, victim, 0, "PerfectBlock")
-			return
+	local verdict = DefenseResolver.resolve(attack, {
+		now = hitTime,
+		iframesUntil = victim.iframesUntil,
+		blocking = victim.blocking,
+		blockStart = victim.blockStart,
+		guard = victim.guard,
+		facingDot = ModelUtil.flat(victim.root.CFrame.LookVector):Dot(toAttacker),
+	})
+
+	if verdict.result == "Dodged" then
+		Net.VFX:FireAllClients(VFX.Dodged, attacker.model, victim.model)
+		self.HitResolved:Fire(attacker, victim, 0, "Dodged")
+		return
+	end
+
+	if verdict.result == "PerfectBlock" then
+		-- Attacker is staggered, defender earns a counter.
+		CombatState.Stun(attacker, Block.PerfectAttackerStun)
+		attacker.comboIndex = 0
+		victim.counterUntil = now + Block.CounterWindow
+		victim.model:SetAttribute("CounterUntil", victim.counterUntil)
+		if victim.player then
+			Net.Combat:FireClient(victim.player, Net.CombatEvents.CounterReady, victim.counterUntil)
 		end
+		Net.VFX:FireAllClients(VFX.PerfectBlock, attacker.model, victim.model)
+		self.HitResolved:Fire(attacker, victim, 0, "PerfectBlock")
+		return
+	end
 
-		if attack.GuardBreak then
-			guardBreak(attacker, victim, attack)
-			return
-		end
+	if verdict.result == "GuardBreak" then
+		guardBreak(attacker, victim, attack, verdict.damageScale)
+		return
+	end
 
-		CombatState.SetGuard(victim, victim.guard - attack.Damage * Block.GuardDamageMultiplier)
+	if verdict.result == "Block" then
+		CombatState.SetGuard(victim, verdict.guardAfter)
 		victim.lastGuardDamage = now
-		if victim.guard <= 0 then
-			guardBreak(attacker, victim, attack)
-			return
-		end
-
 		local chip =
-			dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier * Block.ChipDamage)
+			dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier * verdict.damageScale)
 		push(victim, pushDirection * attack.Knockback * Block.BlockedKnockbackScale, 0.12)
 		Net.VFX:FireAllClients(VFX.Block, attacker.model, victim.model, chip)
 		self.HitResolved:Fire(attacker, victim, chip, "Block")
 		return
 	end
 
-	-- 3. Clean hit
+	-- Clean hit
 	local damage = dealDamage(attacker, victim, attack.Damage * attacker.damageMultiplier)
-
-	if now - victim.lastHitTaken > Resist.ChainWindow then
-		victim.chainHits = 0
-	end
-	victim.chainHits += 1
+	local stun = DefenseResolver.resolveStun(damage, {
+		now = now,
+		chainHits = victim.chainHits,
+		lastHitTaken = victim.lastHitTaken,
+		stunImmuneUntil = victim.stunImmuneUntil,
+		poise = victim.poise,
+		maxPoise = victim.model:GetAttribute("MaxPoise"),
+	})
+	victim.chainHits = stun.chainHits
 	victim.lastHitTaken = now
+	victim.stunImmuneUntil = stun.stunImmuneUntil
+	victim.poise = stun.poise
 
-	local immune = now < victim.stunImmuneUntil
-	if not immune and victim.chainHits >= Resist.MaxChainHits then
-		victim.stunImmuneUntil = now + Resist.ImmunityDuration
-		victim.chainHits = 0
-		immune = true
-	end
-
-	-- Poise (hyper-armour) for elites and bosses: absorbs stun until broken.
-	local armoured = false
-	if victim.poise ~= nil then
-		victim.poise -= damage
-		if victim.poise > 0 then
-			armoured = true
-		else
-			victim.poise = victim.model:GetAttribute("MaxPoise") or 0
-		end
-	end
-
-	if not immune and not armoured and CombatState.IsAlive(victim) then
+	if stun.stunned and CombatState.IsAlive(victim) then
 		local velocity = pushDirection * attack.Knockback + Vector3.new(0, attack.Lift, 0)
 		if attack.Knockdown then
 			local downTime = Resist.KnockdownTime
@@ -227,8 +237,23 @@ function CombatService:ApplyHit(attacker: State, victim: State, attackId: string
 		victim.comboIndex = 0
 	end
 
-	Net.VFX:FireAllClients(VFX.Hit, attacker.model, victim.model, attackId, damage, immune or armoured)
+	Net.VFX:FireAllClients(VFX.Hit, attacker.model, victim.model, attackId, damage, not stun.stunned)
 	self.HitResolved:Fire(attacker, victim, damage, "Hit")
+end
+
+-- Resolves one attack connecting with one victim. Hits on players wait out
+-- their ping first (favour the defender); NPC victims resolve immediately.
+function CombatService:ApplyHit(attacker: State, victim: State, attackId: string, attack: AttackData)
+	if not CombatState.IsAlive(victim) or not canDamage(attacker, victim) then
+		return
+	end
+	local hitTime = Time.now()
+	local allowance = latencyAllowance(victim)
+	if allowance > 0.01 then
+		task.delay(allowance, self._resolveHit, self, attacker, victim, attackId, attack, hitTime)
+	else
+		self:_resolveHit(attacker, victim, attackId, attack, hitTime)
+	end
 end
 
 -- Commits to an attack: locks the attacker, broadcasts it, tests the hitbox after windup.
@@ -250,9 +275,10 @@ function CombatService:ExecuteAttack(state: State, attackId: string, aim: Vector
 	if attack.Cooldown then
 		CombatState.SetCooldown(state, attackId, attack.Cooldown)
 	end
+	local windup = attack.Windup * state.windupScale
 	CombatState.SetBusy(
 		state,
-		attack.Windup + attack.Recovery + (if attack.EndsCombo then CombatConfig.ComboEndLag else 0)
+		windup + attack.Recovery + (if attack.EndsCombo then CombatConfig.ComboEndLag else 0)
 	)
 	CombatState.TagCombat(state)
 
@@ -283,9 +309,10 @@ function CombatService:ExecuteAttack(state: State, attackId: string, aim: Vector
 		end
 	end
 
-	Net.VFX:FireAllClients(VFX.Attack, state.model, attackId)
+	-- Clients get the real windup so telegraphs and poses match the hit timing.
+	Net.VFX:FireAllClients(VFX.Attack, state.model, attackId, windup)
 
-	task.delay(attack.Windup, function()
+	task.delay(windup, function()
 		if state.attackToken ~= token or not CombatState.IsAlive(state) then
 			return -- interrupted (stunned, died) during windup
 		end
@@ -301,9 +328,30 @@ function CombatService:ExecuteAttack(state: State, attackId: string, aim: Vector
 end
 
 -- Public entry point for players (via remote) and AI. Returns the attack used.
-function CombatService:RequestAttack(state: State, input: Types.AttackInput, aim: Vector3?): string?
+-- fromQueue: internal, marks a retry of a queued input (never re-queued).
+function CombatService:RequestAttack(
+	state: State,
+	input: Types.AttackInput,
+	aim: Vector3?,
+	fromQueue: boolean?
+): string?
 	local ok, why = CombatState.CanAct(state)
 	if not ok then
+		-- Arrived a hair early (network jitter): hold it until the swing ends.
+		if why == "busy" and not fromQueue and not state.queuedAttack then
+			local remaining = state.busyUntil - Time.now()
+			if remaining <= CombatConfig.Network.ServerInputGrace then
+				local queued = { input = input, aim = aim }
+				state.queuedAttack = queued
+				task.delay(remaining + 0.005, function()
+					if state.queuedAttack == queued then
+						state.queuedAttack = nil
+						self:RequestAttack(state, input, aim, true)
+					end
+				end)
+				return nil
+			end
+		end
 		reject(state, why or "cannot act")
 		return nil
 	end
@@ -364,6 +412,7 @@ function CombatService:RequestDodge(state: State, direction: Vector3?): boolean
 	end
 
 	local now = Time.now()
+	state.queuedAttack = nil
 	CombatState.SetBlocking(state, false)
 	CombatState.SetCooldown(state, "Dodge", CombatConfig.Dodge.Cooldown)
 	state.iframesUntil = now + CombatConfig.Dodge.IFrames

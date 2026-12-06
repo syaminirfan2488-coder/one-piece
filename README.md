@@ -33,4 +33,4 @@ scripts/verify.sh   # format, lint, build, unit tests - must pass before every c
 ```
 
 ## Docs
-`docs/DEVELOPMENT.md` (setup, workflow, conventions) · `docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/PROGRESS.md` (log — start here when resuming).
+`docs/SETUP.md` (exact setup steps) · `docs/COMBAT.md` (combat framework) · `docs/DEVELOPMENT.md` (workflow, conventions) · `docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/PROGRESS.md` (log — start here when resuming).

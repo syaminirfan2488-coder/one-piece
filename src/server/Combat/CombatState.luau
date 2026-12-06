@@ -48,6 +48,8 @@ export type State = {
 	knockedDownUntil: number,
 
 	damageMultiplier: number,
+	windupScale: number, -- >1 slows windups (NPC telegraphs); clients are told the real windup
+	queuedAttack: { input: string, aim: Vector3? }?, -- one attack waiting out network jitter
 	poise: number?, -- NPC/boss hyper-armour (Step 7/8)
 	damageBy: { [any]: number }, -- attribution for shared rewards
 	lastAttacker: Model?,
@@ -94,6 +96,8 @@ function CombatState.Register(model: Model, player: Player?): State?
 		knockedDownUntil = 0,
 
 		damageMultiplier = 1,
+		windupScale = 1,
+		queuedAttack = nil,
 		poise = nil,
 		damageBy = {},
 		lastAttacker = nil,
@@ -204,8 +208,9 @@ function CombatState.Stun(state: State, duration: number)
 		state.stunnedUntil = deadline
 		state.model:SetAttribute("StunnedUntil", deadline)
 	end
-	-- Being stunned interrupts anything in windup and drops block.
+	-- Being stunned interrupts anything in windup, drops block and any queued input.
 	state.attackToken += 1
+	state.queuedAttack = nil
 	CombatState.SetBlocking(state, false)
 end
 

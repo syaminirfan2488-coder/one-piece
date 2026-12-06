@@ -1,0 +1,61 @@
+# Setup Instructions (exact steps)
+
+Two ways to run the game. **Option A needs nothing but Roblox Studio.**
+
+## Option A — open the place file (5 minutes)
+1. Install **Roblox Studio**: go to `create.roblox.com`, click **Start Creating**, install, sign in.
+2. Get `ProjectGrandLine.rbxlx`:
+   - from the chat (attached file), **or**
+   - build it yourself (Option B, step 5).
+3. In Studio: **File → Open from File…** → choose `ProjectGrandLine.rbxlx`.
+4. **View → Output** (keep this window open; errors appear here).
+5. **Home → Game Settings → Avatar → Avatar Type → R15 → Save.**
+   (If Game Settings asks you to publish first, do step 8 now, then come back.)
+6. Press **Play** (F5).
+7. Check the Output shows, in this order:
+   - `[PlayerData] DataStore unavailable in Studio … NOTHING WILL BE SAVED.` (yellow — expected before publishing)
+   - `[Bootstrap] Project Grand Line v0.2.0 server ready in …s: AntiExploitService, …`
+   - `[Bootstrap] client ready (server v0.2.0)`
+8. *(Saving / phone testing)* **File → Publish to Roblox → Create new experience → Create.** Then **Game Settings → Security → Enable Studio Access to API Services → Save.**
+
+## Option B — sync from the source code with Rojo (for development)
+1. Download the code: on GitHub open the repository, switch the branch selector to `ccr-2f4a2475-ajfhjh`, **Code → Download ZIP**, unzip. (Or `git clone` and `git checkout ccr-2f4a2475-ajfhjh`.)
+2. Install **Rokit**: follow `github.com/rojo-rbx/rokit` (one install command for Windows/macOS/Linux).
+3. In a terminal inside the project folder: `rokit install` (installs Rojo 7.4.4, Selene, StyLua as pinned in `rokit.toml`).
+4. Install the Studio plugin: `rojo plugin install`, then restart Studio.
+5. Either **build a file**: `rojo build -o ProjectGrandLine.rbxlx` → continue at Option A step 3,
+   **or live-sync**: `rojo serve` → in Studio open a new **Baseplate** → **Plugins → Rojo → Connect** → continue at Option A step 4. Edits to `src/` now appear in Studio instantly.
+6. Before committing changes: `scripts/verify.sh` (needs Rust for the unit-test step: `rustup.rs`).
+
+## Try the combat (training ring, straight inland from the pier)
+| Goal | Do this | You should see |
+|---|---|---|
+| 4-hit combo | Click ×4 (or hold) on a **Training Dummy** (tan) | 4 swings, numbers 6/6/7/12, 4th knocks it down and away |
+| Heavy | **R** | Slow overhead, 15 dmg, Heavy slot cooldown 3.5 s |
+| Launcher → air | Click, click, **R**, then **Space** + click | Dummy flies up, you slam it down |
+| Dash attack | **Q** then click | Dodge, then a long thrust |
+| Guard & guard break | Hit the **Guard Dummy** (blue); then press **R** | "BLOCK" numbers; Heavy shows "GUARD BREAK" |
+| Block | Hold **F** next to the **Sparring Dummy** (red) | Its slow 3-hit chain shows "BLOCK"; guard meter drains |
+| Perfect block + counter | Tap **F** as its blade comes down, then click | "PERFECT", cyan flash, "COUNTER!", knockdown counter |
+| Dodge | **Q** through its swing | "MISS" |
+| Lock-on | **T** | Gold outline, camera frames you and the target |
+
+**Test with lag** (checks the network fairness features): **File → Studio Settings → Network → Incoming Replication Lag = 0.1** → Play. Perfect blocks and dodges should still work when your timing is right on screen. Set it back to 0 afterwards.
+
+**Test multiplayer**: **Test** tab → Clients and Servers → **2 Players** → **Start**.
+
+**Test mobile**: **Test** tab → **Device** → pick a phone → Play. Or publish (step 8) and open the game from the Roblox app on your phone (Profile → Creations).
+
+## Tuning
+All combat numbers: `src/shared/Config/CombatConfig.luau` (with Rojo, save the file and press Play again). Turn on `Debug.ShowHitboxes = true` to see every hitbox as a red box. See `docs/COMBAT.md` for what each value does.
+
+## Troubleshooting
+| Symptom | Cause / fix |
+|---|---|
+| Red error starting `[Bootstrap] <Name>:Init failed` | Boot stopped in that service. Copy the whole red block and send it. |
+| "This game needs R15 avatars" | Game Settings → Avatar → R15 (step 5). |
+| No dummies in the ring + `[NPCFactory] could not build rig` | Rig creation failed in your environment. Put any R15 rig named `Training Dummy` in `ServerStorage.Assets.EnemyModels`, or send the error. |
+| Kicked: "save data could not be loaded safely" | DataStore outage or API access off in a published place. Rejoin; check step 8. Nothing was overwritten. |
+| Island missing, flat grey plate | Something named `Map` already exists in Workspace (the generator then assumes a hand-built map). Delete it. |
+| Attacks feel unresponsive | Make sure nothing else is bound to LMB/R/F/Q; check the Output for `[AntiExploit]` warnings. |
+| Pressing Shift toggles a lock cursor | Shift-lock option is disabled by the project; if you built your own place, set StarterPlayer → EnableMouseLockOption = false. |

@@ -90,16 +90,21 @@ end
 
 -- Local actions ------------------------------------------------------------
 
-local function playAttackPresentation(model: Model, attackId: string)
+-- windupOverride: the server's actual windup (NPC telegraphs can be slower).
+local function playAttackPresentation(model: Model, attackId: string, windupOverride: number?)
 	local attack = AttackResolver.get(attackId)
 	local root = ModelUtil.getRoot(model)
 	if not attack or not root then
 		return
 	end
-	AnimationController:Play(model, attack.Animation, attack.Windup)
-	VFXController:Trail(model, attack.Windup + 0.18)
+	local windup = attack.Windup
+	if type(windupOverride) == "number" and windupOverride > 0 and windupOverride < 3 then
+		windup = windupOverride
+	end
+	AnimationController:Play(model, attack.Animation, windup)
+	VFXController:Trail(model, windup + 0.18)
 	AudioController:Play(attack.Sound, root.Position)
-	task.delay(attack.Windup, function()
+	task.delay(windup, function()
 		if root.Parent then
 			VFXController:Slash(root, attackId)
 		end
@@ -249,11 +254,11 @@ end
 
 local handlers = {}
 
-handlers[VFX.Attack] = function(attacker: Model?, attackId: string)
+handlers[VFX.Attack] = function(attacker: Model?, attackId: string, windup: number?)
 	if not attacker or attacker == myCharacter() or type(attackId) ~= "string" then
 		return -- our own attacks were already predicted
 	end
-	playAttackPresentation(attacker, attackId)
+	playAttackPresentation(attacker, attackId, windup)
 end
 
 handlers[VFX.Hit] = function(
@@ -290,7 +295,14 @@ handlers[VFX.Hit] = function(
 	AudioController:Play("Impact", position)
 	AnimationController:HitStop({ attacker, victim }, attack.HitStop)
 	if not armoured then
-		AnimationController:Play(victim, "HitReact")
+		-- Hit from behind pitches forward instead of back.
+		local victimRoot, attackerRoot = ModelUtil.getRoot(victim), ModelUtil.getRoot(attacker)
+		local fromBehind = victimRoot ~= nil
+			and attackerRoot ~= nil
+			and ModelUtil.flat(victimRoot.CFrame.LookVector)
+					:Dot(ModelUtil.flat(attackerRoot.Position - victimRoot.Position))
+				< -0.3
+		AnimationController:Play(victim, if fromBehind then "HitReactBack" else "HitReact")
 	end
 
 	if attacker and attacker == myCharacter() then

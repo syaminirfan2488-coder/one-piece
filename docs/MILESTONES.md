@@ -7,6 +7,7 @@ Status legend: ✅ done (code complete, statically verified) · 🟡 partial · 
 |---|---|---|---|---|
 | 1 | Inspect environment | Tooling report | Know what can/can't be verified | ✅ |
 | S1 | Stage 1 foundation | Structure audit, hardened bootstraps, GameConfig/AbilityConfig/QuestConfig, R15 player check, verify script, DEVELOPMENT.md | `scripts/verify.sh` passes | ✅ |
+| S2 | Stage 2 combat framework | DefenseResolver (pure, tested), favour-the-defender latency handling, server input grace queue, NPC telegraph scaling, directional hit reactions, COMBAT.md, SETUP.md | `scripts/verify.sh` passes (54 tests) | ✅ code / ⬜ Studio |
 | 2 | Architecture | Rojo project, folders, remotes, bootstraps, configs, utilities, persistence, anti-exploit | Rojo builds, lint clean, unit tests green | ✅ |
 | 3 | Movement & camera | Walk/run/sprint, dodge, landing, lock-on, shake, FOV | Feels responsive on PC and touch | ✅ code / ⬜ Studio |
 | 4 | Basic combat | 4-hit chain, heavy, launcher, air, dash, counter, server hits | Dummy takes correct damage in Studio | ✅ code / ⬜ Studio |

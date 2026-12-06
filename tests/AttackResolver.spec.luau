@@ -45,10 +45,13 @@ describe("M1 chain", function()
 	end)
 
 	it("resets after ComboResetTime of inactivity", function()
-		local id = AttackResolver.resolve("M1", ctx({
-			comboIndex = 2,
-			lastM1Time = 100 - CombatConfig.ComboResetTime - 0.01,
-		}))
+		local id = AttackResolver.resolve(
+			"M1",
+			ctx({
+				comboIndex = 2,
+				lastM1Time = 100 - CombatConfig.ComboResetTime - 0.01,
+			})
+		)
 		expectEqual(id, "M1_1", "attack")
 	end)
 
@@ -75,15 +78,22 @@ describe("Heavy / Launcher", function()
 	end)
 
 	it("Heavy after the chain expired is a normal Heavy", function()
-		expectEqual(AttackResolver.resolve("Heavy", ctx({ comboIndex = 2, lastM1Time = 90 })), "Heavy", "attack")
+		expectEqual(
+			AttackResolver.resolve("Heavy", ctx({ comboIndex = 2, lastM1Time = 90 })),
+			"Heavy",
+			"attack"
+		)
 	end)
 
 	it("Heavy on cooldown resolves to nothing", function()
-		local id = AttackResolver.resolve("Heavy", ctx({
-			isReady = function(attackId)
-				return attackId ~= "Heavy"
-			end,
-		}))
+		local id = AttackResolver.resolve(
+			"Heavy",
+			ctx({
+				isReady = function(attackId)
+					return attackId ~= "Heavy"
+				end,
+			})
+		)
 		expectEqual(id, nil, "attack")
 	end)
 end)
@@ -95,41 +105,66 @@ describe("Contextual attacks", function()
 	end)
 
 	it("AirSlam on cooldown resolves to nothing and keeps the chain", function()
-		local id, index = AttackResolver.resolve("M1", ctx({
-			airborne = true,
-			comboIndex = 2,
-			isReady = function()
-				return false
-			end,
-		}))
+		local id, index = AttackResolver.resolve(
+			"M1",
+			ctx({
+				airborne = true,
+				comboIndex = 2,
+				isReady = function()
+					return false
+				end,
+			})
+		)
 		expectEqual(id, nil, "attack")
 		expectEqual(index, 2, "chain index untouched")
 	end)
 
 	it("M1 right after a dodge is DashStrike", function()
-		local id = AttackResolver.resolve("M1", ctx({ lastDodgeTime = 100 - CombatConfig.DashAttackWindow + 0.05 }))
+		local id =
+			AttackResolver.resolve("M1", ctx({ lastDodgeTime = 100 - CombatConfig.DashAttackWindow + 0.05 }))
 		expectEqual(id, "DashStrike", "attack")
 	end)
 
 	it("DashStrike on cooldown falls back to the M1 chain", function()
-		local id = AttackResolver.resolve("M1", ctx({
-			lastDodgeTime = 99.9,
-			isReady = function(attackId)
-				return attackId ~= "DashStrike"
-			end,
-		}))
+		local id = AttackResolver.resolve(
+			"M1",
+			ctx({
+				lastDodgeTime = 99.9,
+				isReady = function(attackId)
+					return attackId ~= "DashStrike"
+				end,
+			})
+		)
 		expectEqual(id, "M1_1", "attack")
 	end)
 
 	it("counter window overrides everything", function()
-		expectEqual(AttackResolver.resolve("M1", ctx({ counterReady = true, airborne = true })), "Counter", "M1")
+		expectEqual(
+			AttackResolver.resolve("M1", ctx({ counterReady = true, airborne = true })),
+			"Counter",
+			"M1"
+		)
 		expectEqual(AttackResolver.resolve("Heavy", ctx({ counterReady = true })), "Counter", "Heavy")
 	end)
 end)
 
 describe("Config sanity", function()
 	it("every attack has the fields combat code reads", function()
-		local required = { "Damage", "Windup", "Recovery", "HitboxSize", "HitboxOffset", "Stun", "Knockback", "Lift", "Lunge", "HitStop", "Shake", "Animation", "Sound" }
+		local required = {
+			"Damage",
+			"Windup",
+			"Recovery",
+			"HitboxSize",
+			"HitboxOffset",
+			"Stun",
+			"Knockback",
+			"Lift",
+			"Lunge",
+			"HitStop",
+			"Shake",
+			"Animation",
+			"Sound",
+		}
 		for attackId, attack in CombatConfig.Attacks do
 			for _, field in required do
 				if attack[field] == nil then

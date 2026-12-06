@@ -87,3 +87,37 @@ Continue from the last entry. Every entry separates **verified here** (static/un
 **8. Remaining problems.** Same as Entry 1 §8. The official Roblox Selene std still can't be downloaded here (works on a normal machine).
 
 **9. Next task.** Studio playtest of TEST_PLAN §2 (please send Output errors / observations). Then Step 5b — `AbilityService` + `AbilityController` reading `AbilityConfig`, enabled via `GameConfig.Features.Abilities`.
+
+---
+
+## Entry 3 — Stage 2: sword combat framework
+
+**1. Objective.** A polished, server-authoritative sword combat framework: 4-hit M1 combos, heavy attacks, hit detection, hit reactions, block, perfect block, dodge, knockback and combo state, with responsive client presentation, plus complete setup instructions.
+
+**Starting point.** All listed mechanics already existed from Entry 1. This stage audited them for problems that appear in real online play and fixed those rather than rewriting working code.
+
+**Audit findings**
+| # | Finding | Action |
+|---|---|---|
+| 1 | Perfect-block/dodge timing measured at server arrival: correct on-screen timing failed at normal ping | **Fixed**: hits on players resolve after `min(ping, 0.15 s)`; defence arriving in that window counts |
+| 2 | Suspected attacker-position lag misplacing hitboxes | **Not a bug** on analysis — request and position replication share the same latency, so the server sees the attacker where their screen did. No change (a client-supplied origin would only add an exploit vector). |
+| 3 | Chained inputs arriving milliseconds early were rejected, resetting the combo | **Fixed**: one-slot server queue within 0.12 s of the busy window ending |
+| 4 | Sparring dummy used 0.12 s player windups — unreactable | **Fixed**: per-combatant `windupScale` (dummy 3.5×), real windup broadcast to clients |
+| 5 | Defence rules entangled with side effects, untestable | **Fixed**: pure `DefenseResolver` + 19 tests |
+| + | Hit reactions ignored direction | Added `HitReactBack` |
+
+**2. Files created:** `src/shared/Combat/DefenseResolver.luau`, `tests/DefenseResolver.spec.luau`, `docs/COMBAT.md`, `docs/SETUP.md`.
+
+**3. Files modified:** `CombatService.luau` (hit resolution via resolver, deferred player resolution, windup scale, grace queue; perfect block also resets the attacker's combo), `CombatState.luau` (`windupScale`, `queuedAttack`, cleared on stun), `CombatConfig.luau` (`Network` section), `EnemyService.luau` (`WindupScale`), `CombatController.luau` (server windup, directional reaction), `ProceduralPoses.luau` + `AnimationConfig.luau` (`HitReactBack`), docs (`MILESTONES`, `TEST_PLAN`, `README`).
+
+**4. Behaviour change to know about.** Damage on players now appears up to 0.15 s after the attacker's swing connects (their ping, capped). That is the cost of honouring on-screen defence and is standard for action games; NPC victims are unaffected.
+
+**5. Dependencies.** Unchanged.
+
+**6. Tests executed (cloud, no Studio):** `scripts/verify.sh` — StyLua ✅, Selene (offline std) ✅ 0/0, Rojo build ✅, unit tests ✅ **54/54** (19 new).
+
+**7. Not yet verified — requires Studio:** TEST_PLAN §2 and new §2b (2.18–2.22), including the lag test with Incoming Replication Lag. **No Studio runtime test has been executed yet.**
+
+**8. Remaining problems.** As Entry 1 §8. `Player:GetNetworkPing()` is used as the latency estimate; if playtests show defence still feels late (or too lenient), tune `CombatConfig.Network.MaxLatencyCompensation`.
+
+**9. Next task.** Studio playtest (SETUP.md "Try the combat" + TEST_PLAN §2b). Then Step 5b: Tidecaller abilities.

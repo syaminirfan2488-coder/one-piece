@@ -178,6 +178,13 @@ ProceduralPoses.Poses = {
 		} },
 		{ Duration = 0.12, Style = quad, Joints = { Waist = A(rad(10), 0, 0), Neck = A(rad(10), 0, 0) } },
 	},
+	HitReactBack = {
+		{ Duration = 0.04, Style = quad, Joints = {
+			Waist = A(rad(-20), rad(-6), 0), Neck = A(rad(-15), 0, 0), RightShoulder = A(rad(-20), 0, rad(15)),
+			LeftShoulder = A(rad(-20), 0, rad(-15)),
+		} },
+		{ Duration = 0.12, Style = quad, Joints = { Waist = A(rad(-10), 0, 0) } },
+	},
 	Stagger = {
 		{ Duration = 0.08, Style = quad, Joints = {
 			Waist = A(rad(25), rad(-10), 0), Neck = A(rad(25), 0, 0), RightShoulder = A(rad(-30), 0, rad(40)),

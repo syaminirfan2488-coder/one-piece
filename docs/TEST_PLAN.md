@@ -12,7 +12,7 @@ Two kinds of verification, kept strictly separate:
 ```bash
 scripts/verify.sh   # stylua --check, selene, rojo build, Luau unit tests
 ```
-Current unit coverage (35 tests): `AttackResolver` (chain, reset window, launcher, heavy cooldown, air slam, dash strike fallback, counter priority, config completeness), `RateLimiter` (burst, refill, cap, key isolation), and shared config sanity (version format, feature flags, EXP curve, health scaling, save template, lock vs autosave timing, ability slots/bindings/fields/energy/ultimate lockout, quest stage flow and data, rewards, dodge i-frames vs cooldown).
+Current unit coverage (54 tests) also includes `DefenseResolver`: every verdict branch, late dodge/block inside the latency allowance, spam-protected block, back hits, guard depletion pace, stun-resistance chain/window/immunity, poise absorb/break/refill, and that a full 4-hit chain is never cut by stun resistance. Earlier coverage (35 tests): `AttackResolver` (chain, reset window, launcher, heavy cooldown, air slam, dash strike fallback, counter priority, config completeness), `RateLimiter` (burst, refill, cap, key isolation), and shared config sanity (version format, feature flags, EXP curve, health scaling, save template, lock vs autosave timing, ability slots/bindings/fields/energy/ultimate lockout, quest stage flow and data, rewards, dodge i-frames vs cooldown).
 
 ## 2. Studio smoke test — single player (Steps 2–6)
 Setup: `rojo serve`, connect the Rojo plugin, **Play** (F5). Turn on `CombatConfig.Debug.ShowHitboxes` for 2.6–2.8.
@@ -37,6 +37,15 @@ Setup: `rojo serve`, connect the Rojo plugin, **Play** (F5). Turn on `CombatConf
 | 2.15 | Let it hit you repeatedly | You get stunned, knocked back; after ~7 hits in 2.4 s you stop being stunned briefly. |
 | 2.16 | `T` near dummies | Gold outline + diamond on the most central target, camera frames both, character faces it. `T` again or walk 95 studs away releases. |
 | 2.17 | Kill a dummy | It dies, disappears, respawns after ~4 s. |
+
+### 2b. Stage 2 additions
+| ID | Steps | Expected |
+|---|---|---|
+| 2.18 | Watch the Sparring Dummy | Its swings visibly wind up (~0.4 s) before connecting; pose and slash line up with the hit. |
+| 2.19 | Studio Settings → Network → Incoming Replication Lag 0.1, then perfect-block / dodge the Sparring Dummy | Still works when timed on screen. Damage numbers on you appear up to ~0.15 s after the hit (expected). |
+| 2.20 | Hold LMB with lag 0.1 | Chain never resets to hit 1 mid-combo. |
+| 2.21 | Hit a dummy from behind | It pitches forward (back-hit reaction) instead of back. |
+| 2.22 | Perfect-block the Sparring Dummy mid-chain | Its chain stops; it restarts from hit 1 later. |
 
 ## 3. Mobile (Studio device emulator + one real phone)
 | ID | Check | Expected |

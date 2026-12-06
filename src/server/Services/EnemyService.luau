@@ -46,6 +46,7 @@ type Archetype = {
 	Rig: NPCFactory.RigOptions,
 	Weapon: string?,
 	DamageMultiplier: number?,
+	WindupScale: number?, -- slows this enemy's windups into readable telegraphs
 	RespawnTime: number,
 	Brain: ((self: Enemy, dt: number) -> ())?,
 	OnSpawn: ((self: Enemy) -> ())?,
@@ -128,6 +129,8 @@ local Archetypes: { [string]: Archetype } = {
 		},
 		Weapon = "Cutlass",
 		DamageMultiplier = 0.5,
+		-- ~0.42s swings: slow enough to block, perfect-block or dodge on sight.
+		WindupScale = 3.5,
 		RespawnTime = 4,
 		Brain = function(self)
 			local memory = self.memory
@@ -182,6 +185,7 @@ local function spawnEnemy(archetypeName: string, marker: BasePart)
 		return
 	end
 	state.damageMultiplier = archetype.DamageMultiplier or 1
+	state.windupScale = archetype.WindupScale or 1
 
 	local enemy: Enemy = {
 		archetype = archetypeName,

@@ -39,7 +39,9 @@ describe("PlayerConfig", function()
 	end)
 
 	it("data template has every saved field", function()
-		for _, field in { "Version", "Level", "Exp", "Coins", "Weapon", "UnlockedAbilities", "Quests", "Stats" } do
+		for _, field in
+			{ "Version", "Level", "Exp", "Coins", "Weapon", "UnlockedAbilities", "Quests", "Stats" }
+		do
 			if PlayerConfig.DataTemplate[field] == nil then
 				error("template missing " .. field)
 			end
@@ -75,7 +77,24 @@ describe("AbilityConfig", function()
 	end)
 
 	it("every skill has the fields AbilityService will read", function()
-		local required = { "DisplayName", "Slot", "Kind", "Energy", "Cooldown", "Damage", "Range", "Radius", "Windup", "Lockout", "Stun", "Knockback", "Lift", "UnlockLevel", "Animation", "Sound" }
+		local required = {
+			"DisplayName",
+			"Slot",
+			"Kind",
+			"Energy",
+			"Cooldown",
+			"Damage",
+			"Range",
+			"Radius",
+			"Windup",
+			"Lockout",
+			"Stun",
+			"Knockback",
+			"Lift",
+			"UnlockLevel",
+			"Animation",
+			"Sound",
+		}
 		for id, skill in AbilityConfig.Skills do
 			for _, field in required do
 				if skill[field] == nil then
@@ -114,7 +133,8 @@ describe("QuestConfig", function()
 	end)
 
 	it("stages carry the data their kind needs", function()
-		local needs = { Talk = "NpcId", Defeat = "Count", Discover = "Target", Enter = "Target", DefeatBoss = "BossId" }
+		local needs =
+			{ Talk = "NpcId", Defeat = "Count", Discover = "Target", Enter = "Target", DefeatBoss = "BossId" }
 		for questId, quest in QuestConfig.Quests do
 			for index, stage in quest.Stages do
 				if not needs[stage.Kind] then

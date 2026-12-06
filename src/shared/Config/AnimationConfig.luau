@@ -35,6 +35,7 @@ local AnimationConfig = {
 	Counter = { Id = "", Priority = Enum.AnimationPriority.Action },
 
 	HitReact = { Id = "", Priority = Enum.AnimationPriority.Action2 },
+	HitReactBack = { Id = "", Priority = Enum.AnimationPriority.Action2 },
 	BlockImpact = { Id = "", Priority = Enum.AnimationPriority.Action2 },
 	Stagger = { Id = "", Priority = Enum.AnimationPriority.Action2 },
 	Death = { Id = "", Priority = Enum.AnimationPriority.Action4 },

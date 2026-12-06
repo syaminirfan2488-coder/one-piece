@@ -106,6 +106,15 @@ CombatConfig.Attacks = {
 }
 -- stylua: ignore end
 
+CombatConfig.Network = {
+	-- Favour the defender: hits on PLAYERS resolve this much later (their ping,
+	-- capped) so a block/dodge pressed in time on their screen still counts.
+	MaxLatencyCompensation = 0.15,
+	-- An attack that arrives this close to the end of the server's busy window
+	-- is queued instead of rejected, so network jitter never drops a combo input.
+	ServerInputGrace = 0.12,
+}
+
 CombatConfig.Block = {
 	MaxGuard = 100,
 	GuardRegenPerSecond = 22, -- only while not blocking
