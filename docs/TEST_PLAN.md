@@ -117,6 +117,8 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 | 5.2 | Join a second server while still in the first | Second waits for lock; first save releases it; no data loss. |
 | 5.3 | Shut down server (Studio stop) | BindToClose saves everyone. |
 | 5.4 | Force load failure (temporarily rename the DataStore to an invalid name) | Player is kicked with an explanation; nothing is written. |
+| 5.5 | Leave right as an autosave fires (set `AutosaveInterval` to 5 for the test), then join a different server at once | Loads within a few seconds; no 10-minute lock wait. |
+| 5.6 | Write a corrupted profile with the command bar (e.g. `Level = "x"`, `Coins = -5`, `Quests = 3`), then join | Joins normally; output shows `repaired ... profile`; Level 1, Coins 0. |
 
 ## 6. Exploit checks (Studio command bar on client, test only)
 | ID | Check | Expected |
@@ -125,6 +127,9 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 | 6.2 | Fire unknown action / bad payload types / NaN direction | Ignored silently. |
 | 6.3 | Set own WalkSpeed to 200 | Rubber-banded after 3 strikes. |
 | 6.4 | Attack while server says stunned | Rejected; no damage. |
+| 6.5 | Teleport own root 200 studs (client command bar), then stand still | Pulled back to the start point after the strikes; no quest progress at the destination. |
+| 6.6 | While flagged (6.3/6.5), trigger an NPC or chest prompt | Nothing happens. |
+| 6.7 | Respawn / quest teleports | Never flagged. |
 
 ## 7. Performance budget
 Server heartbeat < 2 ms with 3 players + 10 enemies; client 60 FPS PC, ≥ 50 FPS mid-range phone in combat; remote traffic < 5 KB/s per player in combat. Measure with MicroProfiler and the Network stats panel — no numbers have been measured yet.

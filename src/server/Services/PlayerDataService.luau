@@ -10,7 +10,12 @@
 	    and nothing is written.
 	  * All DataStore calls are pcall-wrapped with retries and backoff.
 	  * Autosave on an interval, save on leave, and BindToClose saves every
-	    remaining profile before shutdown.
+	    remaining profile before shutdown. Once a player starts leaving, no
+	    autosave may write again: it would re-take the session lock after the
+	    leave-save released it and lock the player out of their next server.
+	  * Loaded profiles are sanitized (ProfileSanitizer): missing keys filled,
+	    wrongly typed or out-of-range values reset, so a corrupted entry can't
+	    break the server or grant anything.
 	  * In Studio without API access, an in-memory store is used and the
 	    output says clearly that nothing is being saved.
 
@@ -30,6 +35,8 @@ local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Signal = require(ReplicatedStorage.Shared.Utilities.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 
+local ProfileSanitizer = require(script.Parent.Parent.Utilities.ProfileSanitizer)
+
 type PlayerData = Types.PlayerData
 
 local PlayerDataService = {}
@@ -38,6 +45,7 @@ PlayerDataService.LevelChanged = Signal.new() -- (player, newLevel)
 
 local profiles: { [Player]: PlayerData } = {}
 local saving: { [Player]: boolean } = {}
+local leaving: { [Player]: boolean } = {} -- leave-save started: autosaves must not write
 local store: any = nil
 local usingMockStore = false
 local jobId = if game.JobId ~= "" then game.JobId else "studio-" .. HttpService:GenerateGUID(false)
@@ -65,17 +73,6 @@ local function deepCopy<T>(value: T): T
 		copy[key] = deepCopy(item)
 	end
 	return copy :: any
-end
-
--- Fill in keys added to the template after a profile was first saved.
-local function reconcile(data: any, template: any)
-	for key, value in template do
-		if data[key] == nil then
-			data[key] = deepCopy(value)
-		elseif type(value) == "table" and type(data[key]) == "table" and next(value) ~= nil then
-			reconcile(data[key], value)
-		end
-	end
 end
 
 local function migrate(data: any)
@@ -163,7 +160,10 @@ local function loadProfile(player: Player): PlayerData?
 			return nil
 		end
 		if not lockedByOther and type(result) == "table" then
-			reconcile(result, PlayerConfig.DataTemplate)
+			local fixes = ProfileSanitizer.sanitize(result, PlayerConfig.DataTemplate, PlayerConfig.MaxLevel)
+			if #fixes > 0 then
+				warn(`[PlayerData] repaired {player.Name}'s profile: {table.concat(fixes, "; ")}`)
+			end
 			migrate(result)
 			return result :: any
 		end
@@ -182,6 +182,11 @@ local function saveProfile(player: Player, release: boolean): boolean
 	-- Serialise saves per player so a leave-save never gets skipped by an autosave.
 	while saving[player] do
 		task.wait(0.1)
+	end
+	-- An autosave queued behind the leave-save must not write afterwards: it
+	-- would store Session = this server again and lock the player out.
+	if not release and (leaving[player] or profiles[player] ~= data) then
+		return false
 	end
 	saving[player] = true
 
@@ -241,10 +246,12 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	leaving[player] = true
 	if profiles[player] then
 		saveProfile(player, true)
 	end
 	profiles[player] = nil
+	leaving[player] = nil
 end
 
 -- Public API ------------------------------------------------------------
@@ -356,7 +363,9 @@ function PlayerDataService:Start()
 		while true do
 			task.wait(PlayerConfig.AutosaveInterval)
 			for player in profiles do
-				task.spawn(saveProfile, player, false)
+				if not leaving[player] then
+					task.spawn(saveProfile, player, false)
+				end
 			end
 		end
 	end)

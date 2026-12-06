@@ -305,3 +305,50 @@ Layout preview rendered with Playwright for 10 sizes. It checks the layout maths
 - **Not built.** No settings menu (HUD scale slider, left-handed layout, button editor). Skills are still placeholders until Step 5b.
 
 **9. Next task.** Playtest on Studio's device emulator and a real phone (TEST_PLAN §3). Then Step 5b: the Tidecaller skills, which plug into the existing skill buttons and cooldown overlays.
+
+## Entry 7 — Stage 6: project audit
+
+**1. Objective.** A complete project audit:
+- inspect Luau errors, dependencies, networking, exploit resistance, DataStore handling, animation, mobile performance, VFX, sound and gameplay flow;
+- fix confirmed bugs;
+- run the available tests;
+- document what still needs Studio.
+
+**2. Files created.**
+- Server: `Utilities/MovementCheck` (pure speed rule), `Utilities/ProfileSanitizer` (pure profile repair).
+- Tests: `MovementCheck.spec` (5), `ProfileSanitizer.spec` (6).
+- Docs: `docs/AUDIT.md`.
+
+**3. Files modified.**
+- Server:
+  - `PlayerDataService`: leave/autosave race, sanitizer.
+  - `AntiExploitService`: MovementCheck, `IsFlagged`, early-joiner exemption.
+  - `NPCService`, `QuestService`: flagged players ignored.
+  - `MapService`: stray template spawn removed.
+  - `Combat/Telegraph`: ground ray ignores all combatants.
+- Client: `EncounterController` (phase UI without the streamed model).
+- `GameConfig`: v0.6.0.
+- Docs: README, MILESTONES (S6), TEST_PLAN (5.5, 5.6, 6.5–6.7), ARCHITECTURE.
+
+**4. Technical implementation.** See `docs/AUDIT.md` §1 (bugs F1–F8) and §2 (findings by area).
+
+**5. Dependencies.** None added.
+
+**6. Tests executed (cloud, no Studio).** `scripts/verify.sh`:
+- StyLua ✅
+- Selene ✅ 0/0
+- Rojo build ✅
+- Unit tests ✅ **151/151**
+
+A Luau type check (`luau-lsp`) could not be run: the environment refused to execute the downloaded binary.
+
+**7. Not yet verified.** AUDIT.md §4. **No Studio runtime test and no device test have been executed.**
+
+**8. Remaining problems.**
+- Fly/noclip isn't detected.
+- Several sound IDs and every animation ID are empty.
+- `AbilityRemote` has no listener.
+- Terrain water memory on phones is unmeasured.
+- Joystick coordinate spaces on notched phones are unverified.
+
+**9. Next task.** Run AUDIT.md §4 in Studio and on a phone, then fix what it finds before new content.

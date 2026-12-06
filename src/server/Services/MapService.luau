@@ -790,6 +790,15 @@ function MapService:Init()
 		print("[MapService] Removing default Baseplate in favour of the generated island")
 		baseplate:Destroy()
 	end
+	-- The template's SpawnLocation sits at the origin, inside the island's
+	-- terrain (plateau at y = GroundY): players would spawn buried in the
+	-- training ring. The island has its own HarborSpawn on the pier.
+	for _, child in workspace:GetChildren() do
+		if child:IsA("SpawnLocation") then
+			print(`[MapService] Removing template {child.Name} (players spawn at the harbor)`)
+			child:Destroy()
+		end
+	end
 	self:BuildIsland()
 end
 

@@ -83,7 +83,7 @@ repo/                                   Roblox place
 │  │  ├─ Map/      IslandLayout (pure data)
 │  │  ├─ AI/       AIUtil · EnemyBrain · DummyBrains · BossLogic
 │  │  ├─ Combat/   CombatState · Hitbox · Telegraph
-│  │  └─ Utilities/ Validate · WeaponBuilder · NPCFactory · RewardCalculator
+│  │  └─ Utilities/ Validate · WeaponBuilder · NPCFactory · RewardCalculator · MovementCheck · ProfileSanitizer
 │  └─ client/                     ──►   StarterPlayer.StarterPlayerScripts.Client
 │     ├─ Bootstrap.client.luau
 │     ├─ Controllers/ InputController · AnimationController · AudioController

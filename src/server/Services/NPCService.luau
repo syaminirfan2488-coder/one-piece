@@ -20,6 +20,7 @@ local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Signal = require(ReplicatedStorage.Shared.Utilities.Signal)
 
 local NPCFactory = require(script.Parent.Parent.Utilities.NPCFactory)
+local AntiExploitService = require(script.Parent.AntiExploitService)
 local MapService = require(script.Parent.MapService)
 
 local NPCService = {}
@@ -39,6 +40,9 @@ local function onTriggered(player: Player, npcId: string)
 	local npcRoot = model and ModelUtil.getRoot(model)
 	if not root or not npcRoot or not ModelUtil.isAlive(player.Character) then
 		return
+	end
+	if AntiExploitService:IsFlagged(player) then
+		return -- just moved impossibly fast (teleport?): ignore until cleared
 	end
 	if (root.Position - npcRoot.Position).Magnitude > config.PromptDistance + DISTANCE_SLACK then
 		return

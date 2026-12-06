@@ -252,6 +252,7 @@ local function setupDiscoverTargets()
 			local root = ModelUtil.getRoot(player.Character)
 			if
 				not root
+				or AntiExploitService:IsFlagged(player)
 				or (root.Position - markerPart.Position).Magnitude
 					> prompt.MaxActivationDistance + PROMPT_SLACK
 			then
@@ -272,7 +273,12 @@ local function zoneCheck()
 	for _, player in Players:GetPlayers() do
 		local data = PlayerDataService:Get(player)
 		local root = ModelUtil.getRoot(player.Character)
-		if not data or not root or not ModelUtil.isAlive(player.Character) then
+		if
+			not data
+			or not root
+			or not ModelUtil.isAlive(player.Character)
+			or AntiExploitService:IsFlagged(player)
+		then
 			continue
 		end
 		for questId, quest in QuestConfig.Quests do

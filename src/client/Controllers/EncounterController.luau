@@ -132,10 +132,13 @@ local function onBossStart(
 	end
 end
 
-local function onBossPhase(model: Model, index: number, name: string, duration: number)
-	if typeof(model) ~= "Instance" or type(index) ~= "number" or type(name) ~= "string" then
+-- The model may be nil if it hasn't streamed in for this client: the bar and
+-- banner still update, only the camera focus and roar need the model.
+local function onBossPhase(model: Model?, index: number, name: string, duration: number)
+	if type(index) ~= "number" or type(name) ~= "string" then
 		return
 	end
+	local hasModel = typeof(model) == "Instance" and (model :: Instance):IsA("Model")
 	UIController:SetBossPhase(index, name, #BossConfig.Phases)
 	if type(duration) == "number" and duration > 0 then
 		local sub = if index >= #BossConfig.Phases
@@ -143,8 +146,10 @@ local function onBossPhase(model: Model, index: number, name: string, duration: 
 			else "Faster, harder to stagger"
 		UIController:Banner(string.upper(name), sub, Theme.Boss, duration)
 		UIController:Flash(Theme.Boss, 0.2)
-		CameraController:Focus(model, duration * 0.7)
-		roar(model)
+		if hasModel then
+			CameraController:Focus(model, duration * 0.7)
+			roar(model :: Model)
+		end
 	end
 end
 

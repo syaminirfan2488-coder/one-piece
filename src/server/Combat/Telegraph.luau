@@ -14,7 +14,10 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local ModelUtil = require(ReplicatedStorage.Shared.Utilities.ModelUtil)
 
 local Telegraph = {}
 
@@ -53,9 +56,15 @@ local function getFolder(): Folder
 end
 
 local function groundY(position: Vector3, ignore: { Instance }): number
+	-- Ignore every fighter, not just the attacker: Anchorfall aims circles
+	-- straight at players, and hitting their head would float the marker.
+	local exclude = table.clone(ignore)
+	for _, model in CollectionService:GetTagged(ModelUtil.COMBATANT_TAG) do
+		table.insert(exclude, model)
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore
+	params.FilterDescendantsInstances = exclude
 	params.IgnoreWater = false
 	local result = workspace:Raycast(position + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), params)
 	return if result then result.Position.Y else position.Y - 3
