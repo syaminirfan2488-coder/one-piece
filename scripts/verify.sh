@@ -27,6 +27,9 @@ check rojo build default.project.json -o "$out"
 step "Unit tests (Luau VM)"
 check cargo run --quiet --release --manifest-path tools/luau-test-runner/Cargo.toml -- .
 
+step "Server simulation (real scripts on a fake engine; not Studio)"
+check tools/server-sim/run.sh --quiet
+
 echo
 if [ "$failed" -eq 0 ]; then echo "ALL CHECKS PASSED"; else echo "SOME CHECKS FAILED"; fi
 exit "$failed"

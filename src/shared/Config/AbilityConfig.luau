@@ -23,7 +23,7 @@ local AbilityConfig = {}
 
 AbilityConfig.PowerId = "Tidecaller"
 AbilityConfig.DisplayName = "Tidecaller"
-AbilityConfig.UnlockedBy = "FirstVoyage" -- QuestConfig quest id
+AbilityConfig.UnlockedBy = nil :: string? -- QuestConfig quest id that unlocks the power (none since the tutorial quest was removed)
 
 -- stylua: ignore start
 AbilityConfig.Skills = {

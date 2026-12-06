@@ -1,20 +1,32 @@
--- The First Voyage, played end to end through the real QuestLogic rules.
+--[[
+	Quest engine rules (QuestLogic) on a local fixture quest. The game ships
+	with no quests since the tutorial was removed, but the engine stays and
+	must keep its guarantees: in-order stages, exactly-once rewards, repair of
+	bad save data.
+]]
 
 local QuestConfig = require(SHARED.Config.QuestConfig)
 local QuestLogic = require(SHARED.Quest.QuestLogic)
 local EnemyConfig = require(SHARED.Config.EnemyConfig)
 local NPCConfig = require(SHARED.Config.NPCConfig)
-local AttackRegistry = require(SHARED.Combat.AttackRegistry)
 local IslandLayout = require(SERVER.Map.IslandLayout)
 
-local quest = QuestConfig.Quests.FirstVoyage
+-- A fixture in the same shape as QuestConfig entries.
+local quest = {
+	DisplayName = "Fixture",
+	Stages = {
+		{ Kind = "Defeat", EnemyType = "Veteran", Count = 2, Text = "Defeat Veterans" },
+		{ Kind = "Defeat", EnemyType = "Elite", Count = 1, Text = "Defeat the Elite" },
+		{ Kind = "DefeatBoss", BossId = "IronCaptain", Text = "Defeat the Iron Captain" },
+	},
+}
 
 local function play(entry, event)
 	return QuestLogic.apply(quest, entry, event)
 end
 
-describe("First Voyage walkthrough", function()
-	it("runs start to finish with exactly one completion per stage", function()
+describe("Quest engine", function()
+	it("runs start to finish with exactly one completion", function()
 		local entry = QuestLogic.newEntry()
 		local advances, completions = 0, 0
 		local function step(event)
@@ -28,65 +40,33 @@ describe("First Voyage walkthrough", function()
 			return outcome
 		end
 
-		expectEqual(step({ kind = "Talk", npcId = "HarborMasterWren" }).advanced, true, "talk")
-		expectEqual(entry.Stage, 2, "now training")
-		step({ kind = "Hit", attackId = "M1_1", archetype = "TrainingDummy" }) -- wrong attack
-		expectEqual(entry.Stage, 2, "M1_1 does not count")
-		step({ kind = "Hit", attackId = "M1_4", archetype = "GuardDummy" }) -- wrong target
-		expectEqual(entry.Stage, 2, "guard dummy does not count")
-		expectEqual(
-			step({ kind = "Hit", attackId = "M1_4", archetype = "TrainingDummy" }).advanced,
-			true,
-			"train"
-		)
-
-		-- West: the Veteran. The Elite does not count yet (no skipping).
 		expectEqual(step({ kind = "Defeat", archetype = "Elite" }).changed, false, "elite early")
-		expectEqual(step({ kind = "Defeat", archetype = "Veteran" }).advanced, true, "veteran")
+		expectEqual(step({ kind = "Defeat", archetype = "Veteran" }).advanced, false, "1st veteran")
+		expectEqual(entry.Progress, 1, "progress")
+		expectEqual(step({ kind = "Defeat", archetype = "Veteran" }).advanced, true, "2nd veteran")
 		expectEqual(entry.Progress, 0, "progress reset for next stage")
-		-- East: the Elite. Another Veteran kill does not count for it.
 		expectEqual(step({ kind = "Defeat", archetype = "Veteran" }).changed, false, "veteran again")
 		expectEqual(step({ kind = "Defeat", archetype = "Elite" }).advanced, true, "elite")
-
-		expectEqual(step({ kind = "Discover", target = "HiddenTreasure" }).advanced, true, "treasure")
-		expectEqual(step({ kind = "Enter", target = "BossArena" }).advanced, true, "arena")
-		expectEqual(step({ kind = "Defeat", archetype = "IronCaptain" }).advanced, true, "boss")
-		local final = step({ kind = "Talk", npcId = "HarborMasterWren" })
+		local final = step({ kind = "Defeat", archetype = "IronCaptain" })
 		expectEqual(final.questCompleted, true, "complete")
-		expectEqual(entry.Completed, true, "flag")
 		expectEqual(advances, #quest.Stages, "one advance per stage")
 		expectEqual(completions, 1, "one completion")
-
-		-- Anything after completion is ignored: rewards cannot be paid twice.
-		expectEqual(step({ kind = "Talk", npcId = "HarborMasterWren" }).changed, false, "replay talk")
-		expectEqual(completions, 1, "still one completion")
-	end)
-
-	it("never skips ahead: future-stage events do nothing", function()
-		local entry = QuestLogic.newEntry()
-		expectEqual(play(entry, { kind = "Defeat", archetype = "IronCaptain" }).changed, false, "boss early")
-		expectEqual(
-			play(entry, { kind = "Discover", target = "HiddenTreasure" }).changed,
-			false,
-			"chest early"
-		)
-		expectEqual(entry.Stage, 1, "still stage 1")
+		expectEqual(step({ kind = "Defeat", archetype = "IronCaptain" }).changed, false, "replay ignored")
 	end)
 
 	it("describes counted stages with progress", function()
-		local entry = { Stage = 2, Completed = false, Progress = 0 }
 		expectEqual(
-			QuestLogic.describe(quest, entry),
-			"Finish a full 4-hit combo on a Training Dummy",
-			"single-count stage has no counter"
+			QuestLogic.describe(quest, { Stage = 1, Completed = false, Progress = 1 }),
+			"Defeat Veterans (1/2)",
+			"counted"
 		)
 		expectEqual(
-			QuestLogic.describe(quest, { Stage = 3, Completed = false, Progress = 0 }),
-			"Defeat the pirate Veteran at the west camp",
-			"veteran stage"
+			QuestLogic.describe(quest, { Stage = 2, Completed = false, Progress = 0 }),
+			"Defeat the Elite",
+			"single"
 		)
 		expectEqual(
-			QuestLogic.describe(quest, { Stage = #quest.Stages, Completed = true, Progress = 0 }),
+			QuestLogic.describe(quest, { Stage = 3, Completed = true, Progress = 0 }),
 			"Complete",
 			"done"
 		)
@@ -95,9 +75,8 @@ end)
 
 describe("Quest save data repair", function()
 	it("repairs junk without losing valid progress", function()
-		local fixed = QuestLogic.sanitize(quest, { Stage = 3, Completed = false, Progress = 2 })
-		expectEqual(fixed.Stage, 3, "kept stage")
-		expectEqual(fixed.Progress, 2, "kept progress")
+		local fixed = QuestLogic.sanitize(quest, { Stage = 2, Completed = false, Progress = 0 })
+		expectEqual(fixed.Stage, 2, "kept stage")
 
 		local junk = QuestLogic.sanitize(quest, { Stage = "x", Progress = -4 })
 		expectEqual(junk.Stage, 1, "bad stage")
@@ -115,44 +94,25 @@ describe("Quest save data repair", function()
 	end)
 end)
 
-describe("Quest references", function()
-	it("points at things that exist", function()
-		for index, stage in quest.Stages do
-			local where = "stage " .. index
-			if stage.NpcId then
-				assert(NPCConfig.Npcs[stage.NpcId], where .. ": unknown NPC " .. stage.NpcId)
-			end
-			if stage.EnemyType then
-				assert(EnemyConfig.Archetypes[stage.EnemyType], where .. ": unknown enemy")
-				assert(
-					EnemyConfig.Archetypes[stage.EnemyType].Rewards,
-					where .. ": enemy pays no reward, kills never credit"
-				)
-			end
-			if stage.BossId then
-				assert(EnemyConfig.Archetypes[stage.BossId], where .. ": unknown boss")
-			end
-			if stage.Kind == "Train" then
-				assert(EnemyConfig.Archetypes[stage.Target], where .. ": unknown training target")
-				assert(AttackRegistry.get(stage.AttackId), where .. ": unknown attack")
-			end
-			if stage.Kind == "Discover" or stage.Kind == "Enter" then
-				assert(IslandLayout.QuestPoints[stage.Target], where .. ": no map point " .. stage.Target)
-			end
-			if stage.Kind == "Enter" then
-				assert(IslandLayout.QuestPoints[stage.Target].radius, where .. ": zone needs a radius")
-			end
-			assert(stage.Waypoint and IslandLayout.QuestPoints[stage.Waypoint], where .. ": waypoint missing")
+describe("Tutorial removed", function()
+	it("has no Harbor Master Wren and no auto-started quest", function()
+		expectEqual(NPCConfig.Npcs.HarborMasterWren, nil, "Wren NPC")
+		expectEqual(IslandLayout.Npcs.HarborMasterWren, nil, "Wren stand")
+		expectEqual(IslandLayout.QuestPoints.HarborMasterWren, nil, "Wren waypoint")
+		for id, q in QuestConfig.Quests do
+			assert(not q.AutoStart, id .. " starts automatically (forced tutorial)")
 		end
-		assert(IslandLayout.Npcs[quest.GiverNpc], "quest giver has no stand in the map")
 	end)
 
-	it("gives Talk stages dialogue and keeps lines short enough for phones", function()
-		for index, stage in quest.Stages do
-			if stage.Kind == "Talk" then
-				assert(stage.Dialogue and #stage.Dialogue > 0, "stage " .. index .. " has no dialogue")
-				for _, line in stage.Dialogue do
-					assert(#line <= 120, "line too long for the dialogue box: " .. line)
+	it("any configured quest still points at things that exist", function()
+		for questId, q in QuestConfig.Quests do
+			for index, stage in q.Stages do
+				local where = `{questId} stage {index}`
+				if stage.NpcId then
+					assert(NPCConfig.Npcs[stage.NpcId], where .. ": unknown NPC")
+				end
+				if stage.EnemyType then
+					assert(EnemyConfig.Archetypes[stage.EnemyType], where .. ": unknown enemy")
 				end
 			end
 		end

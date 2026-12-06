@@ -89,8 +89,10 @@ Windups, recoveries, hitboxes, stun and the stun-resistance rules are unchanged.
 
 The boss's difficulty now comes from new patterns in each phase, shorter pauses and slightly faster windups. Stat multipliers rise only 10 % and 20 %. The fairness rules in `tests/Boss.spec.luau` still hold: area telegraphs last at least 0.5 s and melee windups at least 0.4 s in every phase.
 
-### Quest (`QuestConfig.FirstVoyage`)
-Before, there were 7 steps: Talk → Train → Defeat 5 Deckhands → Treasure → Arena → Boss → Talk. Now there are **8**: Talk → Train → **Defeat the Veteran (west)** → **Defeat the Elite (east)** → Treasure (in the forest behind the Elite) → Arena → Boss → Talk. Following the quest, the player arrives at the Veteran at level 1, the Elite at level 2 and the boss at level 3. `tests/Balance.spec.luau` computes these levels.
+### Quest (`QuestConfig.FirstVoyage`) — removed in Entry 11
+The tutorial quest no longer exists. The route below is now simply the intended order of the three fights; `tests/Balance.spec.luau` computes the arrival levels from the opponents' own EXP rewards (Veteran at level 1, Elite at level 2, boss at level 3), unchanged by the removal.
+
+History: before, there were 7 steps: Talk → Train → Defeat 5 Deckhands → Treasure → Arena → Boss → Talk. Now there are **8**: Talk → Train → **Defeat the Veteran (west)** → **Defeat the Elite (east)** → Treasure (in the forest behind the Elite) → Arena → Boss → Talk. Following the quest, the player arrives at the Veteran at level 1, the Elite at level 2 and the boss at level 3. `tests/Balance.spec.luau` computes these levels.
 
 ## 4. Code changes (server-authoritative; the client sends no damage or heal values)
 | File | Change |

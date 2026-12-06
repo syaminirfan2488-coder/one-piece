@@ -359,8 +359,14 @@ function CombatService:ExecuteAttack(state: State, attackId: string, aim: Vector
 			return -- interrupted (stunned, died) during windup
 		end
 		local origin = state.root.Position
-		local cframe = CFrame.lookAt(origin, origin + direction) * CFrame.new(0, 0, -attack.HitboxOffset)
-		local models = Hitbox.QueryBox(cframe, attack.HitboxSize, { state.model })
+		local cframe, size = Hitbox.MeleeBox(
+			origin,
+			direction,
+			attack.HitboxOffset,
+			attack.HitboxSize,
+			CombatConfig.HitboxBehindReach
+		)
+		local models = Hitbox.QueryBox(cframe, size, { state.model })
 		if #models == 0 and CombatConfig.Debug.LogHits and state.isPlayer then
 			print(`[Combat] {state.model.Name} {attackId}: hitbox found no combatant`)
 		end

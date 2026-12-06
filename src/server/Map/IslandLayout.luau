@@ -62,9 +62,9 @@ IslandLayout.Paths = {
 	{ from = { x = 29,  z = 32 },  to = { x = 57,  z = -5 },  width = 6 }, -- ring -> forest
 }
 
-IslandLayout.Npcs = {
-	HarborMasterWren = { x = -8, z = 113, yaw = math.pi }, -- faces the pier
-}
+-- Friendly NPC stands (id -> { x, z, yaw }). Empty: Harbor Master Wren and
+-- the tutorial were removed. The harbor hut below stays as scenery.
+IslandLayout.Npcs = {}
 
 -- Houses: footprint w x d, wall height h, facing yaw. Each = 4 parts.
 IslandLayout.Houses = {
@@ -133,7 +133,6 @@ IslandLayout.Signs = { -- 2 parts each
 
 -- Quest waypoints (QuestConfig stages name these; MapService places markers).
 IslandLayout.QuestPoints = {
-	HarborMasterWren = { x = -8, z = 113 },
 	TrainingRing     = { x = 0, z = 40 },
 	PirateCamp       = { x = -80, z = -2 },
 	ForestEdge       = { x = 60, z = -6 },

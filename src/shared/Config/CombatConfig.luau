@@ -31,6 +31,10 @@ CombatConfig.Debug = {
 	LogHits = false, -- print every resolved hit: attacker, victim, result, damage, victim health
 }
 
+-- Every melee box also reaches this far BEHIND the attacker's centre, so a
+-- target hugging the attacker (or pushed through it by a lunge) is still hit.
+CombatConfig.HitboxBehindReach = 1.5
+
 CombatConfig.PvPEnabled = false -- co-op prototype: players only damage NPCs (and vice versa)
 
 CombatConfig.ComboResetTime = 1.1 -- idle time after an M1 before the chain restarts at hit 1

@@ -46,8 +46,12 @@ describe("MeleeLogic: detection", function()
 	it("notices a visible player inside its detect range and leash", function()
 		assert(MeleeLogic.canAcquire(Veteran.DetectRange - 1, 10, true, Veteran), "visible, close")
 	end)
+	it("hears a player right next to it even without line of sight", function()
+		assert(MeleeLogic.canAcquire(MeleeLogic.HearRange - 1, 5, false, Veteran), "close, hidden")
+		assert(MeleeLogic.HearRange < Veteran.DetectRange, "hearing is shorter than sight")
+	end)
 	it("ignores players behind walls, too far away, or outside its leash", function()
-		assert(not MeleeLogic.canAcquire(10, 10, false, Veteran), "behind a wall")
+		assert(not MeleeLogic.canAcquire(MeleeLogic.HearRange + 1, 10, false, Veteran), "behind a wall")
 		assert(not MeleeLogic.canAcquire(Veteran.DetectRange + 1, 10, true, Veteran), "too far")
 		assert(not MeleeLogic.canAcquire(10, Veteran.LeashRange + 1, true, Veteran), "outside leash")
 	end)
@@ -154,6 +158,30 @@ describe("MeleeLogic: engage decisions", function()
 		end
 		local path = table.concat(seen, ",")
 		assert(string.find(path, "Detect,Chase,Attack,Recover,Reassess,Attack", 1, true), path)
+	end)
+end)
+
+describe("Melee hitbox span", function()
+	local Hitbox = require(SERVER.Combat.Hitbox)
+	it("keeps the full front reach and adds reach behind the attacker", function()
+		-- M1: 7 deep, centred 3.5 ahead -> covers 0..7; with 1.5 behind -> -1.5..7.
+		local centre, depth = Hitbox.meleeSpan(3.5, 7, 1.5)
+		expectEqual(centre + depth / 2, 7, "front edge unchanged")
+		expectEqual(centre - depth / 2, -1.5, "back edge behind the attacker")
+	end)
+	it("never shrinks a box that already reaches behind", function()
+		local centre, depth = Hitbox.meleeSpan(1, 8, 1.5) -- covers -3..5
+		expectEqual(centre, 1, "centre")
+		expectEqual(depth, 8, "depth")
+	end)
+	it("every attack in the game hits a target overlapping the attacker", function()
+		for id, attack in CombatConfig.Attacks do
+			if attack.HitboxSize and attack.HitboxOffset then
+				local centre, depth =
+					Hitbox.meleeSpan(attack.HitboxOffset, attack.HitboxSize.Z, CombatConfig.HitboxBehindReach)
+				assert(centre - depth / 2 <= -1, `{id} does not reach behind its origin`)
+			end
+		end
 	end)
 end)
 

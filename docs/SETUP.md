@@ -27,16 +27,15 @@ Two ways to run the game. **Option A needs nothing but Roblox Studio.**
    **or live-sync**: `rojo serve` → in Studio open a new **Baseplate** → **Plugins → Rojo → Connect** → continue at Option A step 4. Edits to `src/` now appear in Studio instantly.
 6. Before committing changes: `scripts/verify.sh` (needs Rust for the unit-test step: `rustup.rs`).
 
-## Play the quest (Stage 4)
-You spawn on the pier. Follow the **gold diamond** waypoint; the tracker (top-right) shows the current step.
-1. Walk up the beach to **Harbor Master Wren** (left of the path) → press **E** / tap **Talk**.
-2. Training ring (straight inland) → finish a 4-hit combo on a tan Training Dummy.
-3. Pirate camp (west) → defeat the Pirate Veteran.
-4. Forest edge (east) → defeat the Elite Bosun.
-5. Whispering Forest (east) → search for the glimmering chest among the boulders → **E** / hold **Search**.
-6. Arena (north) → walk in. 7. Defeat the Iron Captain. 8. Back to Wren → quest complete, Tidecaller unlocked.
+## Play: the three opponents
+You spawn on the pier and can move and fight at once: no tutorial, no NPC to talk to.
+1. **WEST: Pirate Veteran** at the pirate camp (easy).
+2. **EAST: Elite Bosun** at the forest edge (medium).
+3. **NORTH: The Iron Captain** in the stone arena (hard, 3 phases). Walk into the ring to start the fight; if everyone in the arena dies or leaves, it resets to full health.
 
-Testing tip: data is saved per player in Studio's mock store only for the session, so each Play starts the quest fresh.
+Each win gives EXP (levels raise your health, damage and defense) and coins. Output shows `[EnemyService] opponents ready: ...` when the Veteran and Elite are up. The full Studio check is `docs/TEST_PLAN.md` §2g (tests A–G).
+
+Testing tip: data is saved per player in Studio's mock store only for the session, so each Play starts at level 1.
 
 ## Try the combat (training ring, straight inland from the pier)
 | Goal | Do this | You should see |
@@ -72,14 +71,14 @@ All combat numbers: `src/shared/Config/CombatConfig.luau` (with Rojo, save the f
 ## Troubleshooting
 | Symptom | Cause / fix |
 |---|---|
-| Red error starting `[Bootstrap] <Name>:Init failed` | Boot stopped in that service. Copy the whole red block and send it. |
+| Red error starting `[Bootstrap] <Name>:Init FAILED` (or `:Start` / `:require`) | That one system is disabled; the others still run. ReplicatedStorage's `BootErrors` attribute counts the failures. Copy the whole red block and send it. |
+| An enemy is missing, or Output shows `[EnemyService] <Name> failed to spawn and was removed: ...` | Its setup failed; nothing half-built is left in the world. Copy the line and send it. |
+| Enemies stand still / your hits do nothing | Turn on `CombatConfig.Debug.LogHits` and `EnemyConfig.Debug.LogAI` (TEST_PLAN §2f) and send the Output. Check you opened the **latest** `ProjectGrandLine.rbxlx` (Output's `[Bootstrap]` line shows the version). |
 | "This game needs R15 avatars" | Game Settings → Avatar → R15 (step 5). |
 | No dummies in the ring + `[NPCFactory] could not build rig` | Rig creation failed in your environment. Put any R15 rig named `Training Dummy` in `ServerStorage.Assets.EnemyModels`, or send the error. |
 | Kicked: "save data could not be loaded safely" | DataStore outage or API access off in a published place. Rejoin; check step 8. Nothing was overwritten. |
 | No enemies at the camp / `[EnemyService] ... brain error` | Copy the red/orange text and send it. |
 | `[BossService] no BossArenaCenter / IronCaptain markers` | You use a hand-built `Map` without the boss markers. Tag a part `SpawnMarker:BossArenaCenter` and one `SpawnMarker:IronCaptain`, or delete the Map. |
-| Quest tracker stays on its default text | The client never got a quest update: look for `[QuestService]` or `[Bootstrap] QuestController` errors in Output. |
-| Wren missing | `[NPCService] no SpawnMarker:NPC:HarborMasterWren` → you use a hand-built Map; tag a part `SpawnMarker:NPC:HarborMasterWren`. |
 | Startup warning `[MapService] over mobile budget` | Too many parts/lights were added; see `docs/ISLAND_AND_QUEST.md`. |
 | Island missing, flat grey plate | Something named `Map` already exists in Workspace (the generator then assumes a hand-built map). Delete it. |
 | Attacks feel unresponsive | Make sure nothing else is bound to LMB/R/F/Q; check the Output for `[AntiExploit]` warnings. |

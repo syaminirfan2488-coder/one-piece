@@ -7,7 +7,7 @@
 
 	State machine:
 
-	  Idle ──(visible player in DetectRange, inside leash)──▶ Chase
+	  Idle ──(player seen in DetectRange or heard in HearRange, inside leash)──▶ Chase
 	  Chase ──(distance <= AttackRange)──▶ Attack (one input of a pattern)
 	  Attack ──(swing committed: busy)──▶ Recover
 	  Recover ──(free again)──▶ Reassess ──(pause over)──▶ Attack again
@@ -27,6 +27,10 @@ local MeleeLogic = {}
 MeleeLogic.ReturnDoneDistance = 3 -- studs from home that count as "home"
 MeleeLogic.LoseSightTime = 4 -- seconds a target may be out of sight AND out of detect range
 MeleeLogic.ChaseSlack = 2 -- a pattern in progress continues while the target is this close past AttackRange
+-- A player this close is noticed even without line of sight ("heard"): a
+-- terrain bump, crate edge or slope between two eye lines must never leave
+-- an enemy ignoring someone standing right next to it.
+MeleeLogic.HearRange = 12
 
 export type TargetSnapshot = {
 	now: number,
@@ -59,9 +63,16 @@ function MeleeLogic.shouldDropTarget(t: TargetSnapshot, ai: AI): (boolean, strin
 	return false, nil
 end
 
--- May this player be acquired as a new target?
+-- May this player be acquired as a new target? Seen inside DetectRange, or
+-- heard inside HearRange, and in both cases inside the leash.
 function MeleeLogic.canAcquire(distance: number, targetFromHome: number, visible: boolean, ai: AI): boolean
-	return visible and distance <= ai.DetectRange and targetFromHome <= ai.LeashRange
+	if targetFromHome > ai.LeashRange then
+		return false
+	end
+	if visible then
+		return distance <= ai.DetectRange
+	end
+	return distance <= math.min(MeleeLogic.HearRange, ai.DetectRange)
 end
 
 export type EngageSnapshot = {

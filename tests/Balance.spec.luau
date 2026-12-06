@@ -1,7 +1,7 @@
 --[[
 	Beatability model. A pure, deterministic check of the balance numbers:
-	it walks the intended progression (training -> Veteran -> Elite ->
-	treasure -> boss), works out the level the player has at each fight, and
+	it walks the intended route (WEST Veteran -> EAST Elite -> NORTH boss),
+	works out the level the player has at each fight, and
 	checks hits-to-die, combos-to-kill and punish windows against design
 	targets. It does NOT simulate real play (no AI, ping or player skill); the
 	win-rate targets still need playtesting in Studio (docs/TEST_PLAN.md).
@@ -11,7 +11,6 @@ local PlayerConfig = require(SHARED.Config.PlayerConfig)
 local CombatConfig = require(SHARED.Config.CombatConfig)
 local EnemyConfig = require(SHARED.Config.EnemyConfig)
 local BossConfig = require(SHARED.Config.BossConfig)
-local QuestConfig = require(SHARED.Config.QuestConfig)
 
 local A = CombatConfig.Attacks
 local Archetypes = EnemyConfig.Archetypes
@@ -40,22 +39,16 @@ local function levelAfter(exp: number): number
 	return level
 end
 
--- Level the player is at when each opponent is first fought, following the
--- quest with no extra grinding.
+-- Level the player is at when each opponent is first fought, going
+-- WEST (Veteran) -> EAST (Elite) -> NORTH (boss) with no extra grinding.
+local ROUTE = { "Veteran", "Elite", "IronCaptain" }
 local function progression()
-	local stages = QuestConfig.Quests.FirstVoyage.Stages
 	local exp = 0
 	local levels = {}
-	for _, stage in stages do
-		if stage.Kind == "Defeat" then
-			levels[stage.EnemyType] = levelAfter(exp)
-			exp += Archetypes[stage.EnemyType].Rewards.Exp
-		elseif stage.Kind == "DefeatBoss" then
-			levels[stage.BossId] = levelAfter(exp)
-		end
-		if stage.Reward then
-			exp += stage.Reward.Exp
-		end
+	for _, name in ROUTE do
+		levels[name] = levelAfter(exp)
+		local rewards = Archetypes[name].Rewards or BossConfig.Rewards
+		exp += rewards.Exp
 	end
 	return levels
 end
@@ -79,7 +72,7 @@ local LEVELS = progression()
 describe("Balance: progression", function()
 	it("the player grows stronger before each harder opponent", function()
 		local v, e, b = LEVELS.Veteran, LEVELS.Elite, LEVELS.IronCaptain
-		assert(v and e and b, "every opponent is on the quest path")
+		assert(v and e and b, "every opponent is on the route")
 		assert(v < e and e < b, `levels should rise: Veteran {v}, Elite {e}, boss {b}`)
 		print(`  [balance] level on arrival: Veteran {v}, Elite {e}, Iron Captain {b}`)
 	end)

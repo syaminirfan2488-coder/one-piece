@@ -101,12 +101,13 @@ Huge armoured pirate (≈1.8× scale) with a cleaver-anchor (`IronCleaver`). Int
 
 Stagger meter: depleting poise staggers him for 2.5 s (counter opportunity). *Stage 3 implements all three phases and their attacks; the gate slam, ship entrance, armour crack and arena flooding set pieces are not built yet.* Defeat animation → reward screen (EXP, coins, contribution %). Fairness rules: every attack ≥0.5 s telegraph, no unblockable without a dodge window, no off-screen attacks.
 
-## 8. Quest — *The First Voyage* (Step 10)
+## 8. Quest — *The First Voyage* (Step 10) — REMOVED
+*Removed in Entry 11: no tutorial, no Wren; the player fights WEST Veteran → EAST Elite → NORTH Iron Captain freely. The original design, for reference:*
 1. Talk to **Harbor Master Wren** → 2. Finish a 4-hit combo on a Training Dummy → 3. Defeat the Pirate Veteran → 3b. Defeat the Elite Bosun → 4. Find the hidden chest in the Whispering Forest (the Tidecaller's Shell) → 5. Enter the boss arena → 6. Defeat the Iron Captain → 7. Return to Wren. Reward: 600 EXP, 500 coins, **Tidecaller** unlocked. *Implemented in Stage 4; see `docs/ISLAND_AND_QUEST.md`.* (The cliff cave and waterfall were dropped for a forest hiding spot, which is cheaper on mobile.)
 All progress and rewards are granted by the server; the client only displays them.
 
 ## 9. Starter island — *Saltmere Isle* (Step 9)
-Harbor (spawn, Wren, weapon shop) → village → forest trail → enemy camp → cliffs (hidden treasure) → boss arena (stone ring on a wrecked flagship). Training ring next to the village. ~300 × 300 studs: small, dense, readable. Stage 4 build: harbor (pier, wrecked ship, Wren's hut), village, training ring, pirate camp, Whispering Forest with the hidden chest, boss arena, dirt paths and signposts. Not built yet: weapon shop and the wrecked-flagship dressing of the arena.
+Harbor (spawn, weapon shop) → village → forest trail → enemy camp → cliffs (hidden treasure) → boss arena (stone ring on a wrecked flagship). Training ring next to the village. ~300 × 300 studs: small, dense, readable. Stage 4 build: harbor (pier, wrecked ship, harbor hut), village, training ring, pirate camp, Whispering Forest with the hidden chest, boss arena, dirt paths and signposts. Not built yet: weapon shop and the wrecked-flagship dressing of the arena.
 
 ## 10. Progression & economy
 Level 1–50, EXP to next = `100 × level^1.45`. 150 base HP, +15 max HP, +8 % damage and +3 % defense (cap 40 %) per level; see `docs/BALANCE.md`. Currency: **coins** (weapon shop). Saved: level, EXP, coins, quests, unlocked abilities, weapon.

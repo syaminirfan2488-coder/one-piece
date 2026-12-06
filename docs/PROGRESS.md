@@ -448,3 +448,41 @@ A Luau type check (`luau-lsp`) could not be run: the environment refused to exec
 
 **6. Not verified.** Everything that needs the engine: pathing, raycast line of sight on the real map, hit registration and the HUD. **No Studio runtime test has been executed.** Follow `TEST_PLAN.md` §2f (C.1–C.14).
 
+
+## Entry 11 — Tutorial removed; opponents and damage verified end to end (v0.7.0)
+
+**1. Objective.** Remove Harbor Master Wren and the whole tutorial, so a player can spawn and fight immediately. Make sure the three opponents (WEST Veteran, EAST Elite, NORTH Iron Captain) detect, chase and damage the player, that the player's hits lower their real HP, and that all three can be beaten. The user reported they "do absolutely nothing" and that HP does not decrease.
+
+**2. Tutorial removal.**
+- `NPCConfig.Npcs = {}`: no Wren, no NPC.
+- `QuestConfig.Quests = {}`: no First Voyage quest, no forced sequence, no progression gate.
+- `IslandLayout`: no Wren stand and no `HarborMasterWren` quest point; the hut stays as scenery.
+- `AbilityConfig.UnlockedBy = nil`.
+- The quest tracker is hidden until a quest exists, and has no default "practise on the dummies" text.
+- The quest and NPC engines remain, idle, for future content.
+- Tests were rewritten to use a fixture quest. A "Tutorial removed" suite checks there is no Wren and no auto-start quest.
+
+**3. Diagnosis.** There is no Studio access here, so a **headless simulation** was built, `tools/server-sim`. It runs the unmodified `src/` server and client scripts on a fake engine. In strict mode every property, method, event and enum the scripts use is also checked against Roblox's published API dump. Findings:
+- With the Entry 10 distance fix in place, the server logic works end to end. Boot, spawning, detection, chase, enemy attacks landing on the player, player attacks lowering enemy HP, deaths, rewards, boss intro, phases, victory and boss HUD numbers all behave correctly in the sim. No API misuse was found in any exercised path.
+- The **client** boots, a click sends `M1`, Q sends `Dodge`, F sends block, and the boss HUD follows the boss Humanoid's real health.
+- The sim therefore could not reproduce "do nothing" / "HP does not decrease" with this code. Remaining likely causes in Studio:
+  - an older build: the flatDistance bug produced exactly these symptoms;
+  - a failure specific to the place. Before this entry, one service failing at boot disabled *everything*, and an enemy whose setup failed after it was placed stood in the world with no brain and no combat state: visible, ignoring players, and immune to damage.
+
+**4. Changes (hardening for those cases, plus two real gaps the sim found).**
+- `Bootstrap.server` / `Bootstrap.client`: a failing service or controller is reported in red (`... FAILED - this system is disabled`) and the **others keep running**. `ReplicatedStorage.BootErrors` counts the failures. Before, a single failure aborted the whole boot.
+- `EnemyService.Spawn`: the setup after the rig is built runs protected. On failure the model is removed and Output says why (`... failed to spawn and was removed: ...`), so no inert enemy is ever left standing. Opponents now spawn in order, and Output lists them: `[EnemyService] opponents ready: ...`.
+- `MeleeLogic.HearRange = 12`: a player this close is noticed even without line of sight. A terrain bump or crate edge between two eye lines can no longer leave an enemy ignoring someone next to it.
+- `CombatConfig.HitboxBehindReach = 1.5` / `Hitbox.MeleeBox`: every melee box also reaches 1.5 studs behind the attacker's centre. Found by the sim: a lunge could carry an enemy *through* a player who stood still, and every following swing missed because the box only extended forwards. In Studio, collisions make this rarer, but point-blank targets are now always hit.
+- `GameConfig.Version` 0.7.0: Output's `[Bootstrap]` line shows which build is running.
+
+**5. Tests executed (cloud, NOT Roblox Studio).**
+- `scripts/verify.sh`: StyLua ✅, Selene ✅, Rojo build ✅, unit tests ✅ **198/198**, server simulation ✅.
+- `tools/server-sim/run.sh` with the API dump (strict): **server 23/23, client 14/14**. Results in the sim:
+  - The bot walks from the pier. The Veteran (moves ~20 studs to it) and the Elite detect it, chase it and damage it. The bot kills the Veteran in ~12 s and the Elite in ~32–39 s with no deaths, using only M1, plus dodges against the Elite.
+  - In the arena, BossStart is sent and the boss walks to the bot. Phases 2 and 3 are announced.
+  - The bot is killed on purpose at 75 % boss HP. The boss resets when the arena empties; the bot respawns, walks back and wins, and `BossEnd "Defeated"` is sent.
+  - The naive bot needed several attempts after the reset (Slam and Cleave did most damage), so the boss is hard but beatable even without blocking.
+- No Studio runtime test has been executed.
+
+**6. Not verified.** Everything the fake engine cannot model: real physics, collisions and terrain shape, replication and network ownership, animation playback, rendering, and feel. Follow `TEST_PLAN.md` §2g (tests A–G) in Studio.

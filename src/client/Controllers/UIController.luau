@@ -415,6 +415,10 @@ local function buildQuestTracker(gui: ScreenGui)
 		Parent = gui,
 	})
 	place("QuestTracker", root, "fixed")
+	-- Hidden until the server sends a running quest (there is no tutorial
+	-- quest any more, so normally it never appears).
+	root.Visible = false
+	refs.QuestTracker = root
 	create("UIPadding", {
 		PaddingTop = UDim.new(0, 10),
 		PaddingBottom = UDim.new(0, 10),
@@ -436,7 +440,7 @@ local function buildQuestTracker(gui: ScreenGui)
 		Parent = root,
 	})
 	refs.QuestBody = label({
-		Text = "Explore the island. Practise on the training dummies.",
+		Text = "",
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		TextWrapped = true,
@@ -966,6 +970,7 @@ function UIController:Flash(color: Color3, strength: number?)
 end
 
 function UIController:SetQuest(title: string?, body: string?)
+	refs.QuestTracker.Visible = true
 	refs.QuestTitle.Text = string.upper(title or "QUEST")
 	refs.QuestBody.Text = body or ""
 end
