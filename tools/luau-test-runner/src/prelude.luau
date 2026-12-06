@@ -15,6 +15,31 @@ function Vector3.new(x, y, z)
 	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3)
 end
 
+-- Just enough of `game` for config modules that ask RunService:IsStudio().
+local fakeServices = {
+	RunService = {
+		IsStudio = function()
+			return false
+		end,
+	},
+}
+game = {
+	GetService = function(_, name)
+		return fakeServices[name] or error("service not stubbed: " .. tostring(name))
+	end,
+}
+
+-- Enum.KeyCode.Q etc. become unique strings like "KeyCode.Q".
+Enum = setmetatable({}, {
+	__index = function(_, enumName)
+		return setmetatable({}, {
+			__index = function(_, item)
+				return enumName .. "." .. item
+			end,
+		})
+	end,
+})
+
 task = {
 	spawn = function(fn, ...)
 		if type(fn) == "thread" then

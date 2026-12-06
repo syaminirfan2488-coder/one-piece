@@ -1,0 +1,63 @@
+# Offline fallback std for Selene: Luau builtins + Roblox globals as "any".
+# Used by scripts/verify.sh only when the official Roblox std cannot be downloaded.
+# Weaker than the real std (no API member checking); prefer `selene src` with selene.toml.
+---
+base: luau
+name: roblox_lite
+globals:
+  game:
+    any: true
+  workspace:
+    any: true
+  script:
+    any: true
+  Instance:
+    any: true
+  Vector3:
+    any: true
+  Vector2:
+    any: true
+  CFrame:
+    any: true
+  Color3:
+    any: true
+  UDim:
+    any: true
+  UDim2:
+    any: true
+  Enum:
+    any: true
+  TweenInfo:
+    any: true
+  NumberSequence:
+    any: true
+  NumberSequenceKeypoint:
+    any: true
+  ColorSequence:
+    any: true
+  ColorSequenceKeypoint:
+    any: true
+  NumberRange:
+    any: true
+  OverlapParams:
+    any: true
+  RaycastParams:
+    any: true
+  task:
+    any: true
+  UserSettings:
+    any: true
+  BrickColor:
+    any: true
+  Ray:
+    any: true
+  Random:
+    any: true
+  DateTime:
+    any: true
+  warn:
+    args:
+      - type: "..."
+  typeof:
+    args:
+      - type: any

@@ -42,3 +42,48 @@ Continue from the last entry. Every entry separates **verified here** (static/un
 - Placeholder audio: only swing sounds exist (Roblox built-ins).
 
 **9. Next task.** Run TEST_PLAN §2 in Studio and fix whatever it finds (expect tuning of pose angles, knockback strength, camera offsets). Then Step 5b: Tidecaller elemental power (`AbilityService` + client `AbilityController`, energy costs via `CharacterService:SpendEnergy`).
+
+---
+
+## Entry 2 — Stage 1: foundation audit and hardening
+
+**1. Objective.** Inspect the workspace, complete the project folder structure, and harden the bootstraps, shared configuration, player setup and development documentation without overwriting working files.
+
+**Inspection result.** Repository clean and in sync with `origin/ccr-2f4a2475-ajfhjh` at `956f3a0`. Toolchain present (Rojo 7.4.4, StyLua, Selene, Rust). Baseline checks green before any change. Gaps found: no game-wide/ability/quest config, Workspace folders not declared, R6 avatars would silently break combat, bootstrap errors didn't name the failing module and had no ready signal, offline lint config not in the repo, no developer guide.
+
+**2. Files created**
+- `src/shared/Config/GameConfig.luau` — codename, version `0.2.0`, feature flags (Abilities/Quests/Boss off), debug flags, client wait timeout
+- `src/shared/Config/AbilityConfig.luau` — Tidecaller's four skills as data (energy, cooldown, damage, range, windup, lockout…), slot lookup
+- `src/shared/Config/QuestConfig.luau` — *The First Voyage*: 6 stages + rewards, contribution threshold
+- `tests/Config.spec.luau` — 15 config sanity tests
+- `scripts/verify.sh` — one command for every non-Studio check (auto-falls back to offline lint)
+- `tools/lint/selene.toml`, `tools/lint/roblox_lite.yml` — reproducible offline lint
+- `docs/DEVELOPMENT.md` — setup, daily loop, where code goes, adding services, fairness rules, style, tests
+
+**3. Files modified (additive / targeted; no working behaviour removed)**
+- `src/server/Bootstrap.server.luau`, `src/client/Bootstrap.client.luau` — errors name the module and phase; Start failures isolated; `ServerReady`/`GameVersion` attributes; client waits (bounded poll) for the server; version/timing output
+- `src/server/Services/CharacterService.luau` — R15 check with server warning + one on-screen notice per player; no 5 s wait for a missing `RightHand` on R6
+- `src/server/Services/EnemyService.luau` — reuses the declared `Workspace.Enemies` folder
+- `src/shared/Types.luau` — `AbilityData`, `QuestStage` types
+- `default.project.json` — `Workspace.{Enemies,NPCs,BossArena}`, `Players.RespawnTime = 4`
+- `tools/luau-test-runner/src/prelude.luau` — `Enum` and `RunService` stand-ins
+- Docs: `ARCHITECTURE.md`, `MILESTONES.md`, `TEST_PLAN.md`, `README.md`, `tests/README.md`
+
+**4. Technical notes.** `Workspace.Map` deliberately not declared (it would disable island generation). Ability/Boss/Quest/Reward services not stubbed — data is ready; services arrive with their steps. Found and fixed during the work: the first version of the client wait loop blocked on a signal and could hang forever despite the timeout — replaced with a bounded poll.
+
+**5. Dependencies.** Unchanged: Roblox Studio, Rojo 7.4.4; dev: StyLua, Selene, Rust (tests only).
+
+**6. Tests executed (cloud environment, no Studio)**
+| Check | Result |
+|---|---|
+| `scripts/verify.sh` → StyLua (42 Luau files) | ✅ |
+| Selene (offline std; planted-bug probe still detected) | ✅ 0 errors / 0 warnings |
+| `rojo build` — new folders, configs, Players settings present in output | ✅ |
+| Unit tests on the Luau VM | ✅ 35/35 (was 20) |
+| `verify.sh` failure path (observed for real when a spec hit a missing `Enum` stub) | ✅ exits 1, reports which step |
+
+**7. Not yet verified — requires Roblox Studio.** Everything in TEST_PLAN §2–§7, including the new 2.0 (R6 warning) and the boot messages in 2.1. **No Studio runtime test has been executed yet.**
+
+**8. Remaining problems.** Same as Entry 1 §8. The official Roblox Selene std still can't be downloaded here (works on a normal machine).
+
+**9. Next task.** Studio playtest of TEST_PLAN §2 (please send Output errors / observations). Then Step 5b — `AbilityService` + `AbilityController` reading `AbilityConfig`, enabled via `GameConfig.Features.Abilities`.

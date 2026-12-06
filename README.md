@@ -12,7 +12,8 @@ Steps 1–2 complete; a playable combat slice (movement, lock-on, 9 attacks, blo
 2. Install the Rojo plugin in Studio (`rojo plugin install`).
 3. `rojo serve`, open a new Baseplate place in Studio, connect via the Rojo plugin (the default Baseplate part is removed automatically), press **Play**.
    - Or build a file: `rojo build -o ProjectGrandLine.rbxlx` and open it.
-4. For saving in Studio: Game Settings → Security → *Enable Studio Access to API Services* (the place must be published). Without it, data is kept in memory and the output says so.
+4. Game Settings → Avatar → **Avatar Type: R15** (required for combat poses).
+5. For saving in Studio: Game Settings → Security → *Enable Studio Access to API Services* (the place must be published). Without it, data is kept in memory and the output says so.
 
 ## Controls
 | Action | PC | Gamepad | Touch |
@@ -28,11 +29,8 @@ Steps 1–2 complete; a playable combat slice (movement, lock-on, 9 attacks, blo
 
 ## Checks
 ```bash
-stylua --check src
-selene src
-rojo build -o build.rbxlx
-cargo run --release --manifest-path tools/luau-test-runner/Cargo.toml -- .
+scripts/verify.sh   # format, lint, build, unit tests - must pass before every commit
 ```
 
 ## Docs
-`docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/PROGRESS.md` (log — start here when resuming).
+`docs/DEVELOPMENT.md` (setup, workflow, conventions) · `docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/PROGRESS.md` (log — start here when resuming).

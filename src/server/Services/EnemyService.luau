@@ -210,9 +210,15 @@ function EnemyService:GetEnemy(model: Model): Enemy?
 end
 
 function EnemyService:Init()
-	enemyFolder = Instance.new("Folder")
-	enemyFolder.Name = "Enemies"
-	enemyFolder.Parent = workspace
+	-- Declared in default.project.json; created here only if missing.
+	local existing = workspace:FindFirstChild("Enemies")
+	if existing and existing:IsA("Folder") then
+		enemyFolder = existing
+	else
+		enemyFolder = Instance.new("Folder")
+		enemyFolder.Name = "Enemies"
+		enemyFolder.Parent = workspace
+	end
 end
 
 function EnemyService:Start()

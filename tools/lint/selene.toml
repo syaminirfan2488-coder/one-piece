@@ -1,0 +1,7 @@
+# Offline lint config: see roblox_lite.yml. Run from the repo root:
+#   selene --config tools/lint/selene.toml src
+std = "tools/lint/roblox_lite"
+
+[lints]
+shadowing = "allow"
+unused_variable = "warn"

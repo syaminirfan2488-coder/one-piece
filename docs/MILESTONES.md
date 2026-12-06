@@ -6,6 +6,7 @@ Status legend: ✅ done (code complete, statically verified) · 🟡 partial · 
 | # | Milestone | Deliverable | Exit criteria | Status |
 |---|---|---|---|---|
 | 1 | Inspect environment | Tooling report | Know what can/can't be verified | ✅ |
+| S1 | Stage 1 foundation | Structure audit, hardened bootstraps, GameConfig/AbilityConfig/QuestConfig, R15 player check, verify script, DEVELOPMENT.md | `scripts/verify.sh` passes | ✅ |
 | 2 | Architecture | Rojo project, folders, remotes, bootstraps, configs, utilities, persistence, anti-exploit | Rojo builds, lint clean, unit tests green | ✅ |
 | 3 | Movement & camera | Walk/run/sprint, dodge, landing, lock-on, shake, FOV | Feels responsive on PC and touch | ✅ code / ⬜ Studio |
 | 4 | Basic combat | 4-hit chain, heavy, launcher, air, dash, counter, server hits | Dummy takes correct damage in Studio | ✅ code / ⬜ Studio |

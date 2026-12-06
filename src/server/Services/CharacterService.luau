@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerConfig = require(ReplicatedStorage.Shared.Config.PlayerConfig)
 local ModelUtil = require(ReplicatedStorage.Shared.Utilities.ModelUtil)
+local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Time = require(ReplicatedStorage.Shared.Utilities.Time)
 
 local CombatState = require(script.Parent.Parent.Combat.CombatState)
@@ -22,6 +23,8 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local CharacterService = {}
 
 local ENERGY_TICK = 0.25
+
+local warnedR6: { [Player]: boolean } = {}
 
 local function applyLevelStats(player: Player)
 	local character = player.Character
@@ -43,8 +46,24 @@ local function onCharacterAdded(player: Player, character: Model)
 		return
 	end
 
-	-- Ensure limbs exist before welding the weapon.
-	character:WaitForChild("RightHand", 5)
+	-- The combat poses and weapon grip are built for R15 rigs.
+	if humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		warn(
+			`[CharacterService] {player.Name} spawned as R6. Set Game Settings > Avatar > Avatar Type to R15.`
+		)
+		if not warnedR6[player] then
+			warnedR6[player] = true
+			Net.UI:FireClient(
+				player,
+				Net.UIEvents.Notify,
+				"This game needs R15 avatars - combat poses will look wrong."
+			)
+		end
+		character:WaitForChild("Right Arm", 5)
+	else
+		-- Ensure limbs exist before welding the weapon.
+		character:WaitForChild("RightHand", 5)
+	end
 
 	CombatState.Register(character, player)
 
@@ -104,6 +123,9 @@ function CharacterService:Init()
 		end
 	end)
 	PlayerDataService.LevelChanged:Connect(applyLevelStats)
+	Players.PlayerRemoving:Connect(function(player)
+		warnedR6[player] = nil
+	end)
 end
 
 function CharacterService:Start()

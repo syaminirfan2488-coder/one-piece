@@ -41,6 +41,46 @@ export type ResolveContext = {
 
 export type HitResult = "Hit" | "Block" | "PerfectBlock" | "GuardBreak" | "Dodged"
 
+export type AbilityKind = "Projectile" | "AreaPulse" | "Dash" | "Ultimate"
+
+export type AbilityData = {
+	DisplayName: string,
+	Slot: string,
+	Kind: AbilityKind,
+	Energy: number,
+	Cooldown: number,
+	Damage: number,
+	Range: number,
+	Radius: number,
+	Windup: number,
+	Lockout: number,
+	Stun: number,
+	Knockback: number,
+	Lift: number,
+	UnlockLevel: number,
+	Animation: string,
+	Sound: string,
+	Speed: number?,
+	Ticks: number?,
+	TickInterval: number?,
+	Pull: number?,
+	IFrames: number?,
+	ConeDot: number?,
+	Knockdown: boolean?,
+}
+
+export type QuestStageKind = "Talk" | "Defeat" | "Discover" | "Enter" | "DefeatBoss"
+
+export type QuestStage = {
+	Kind: QuestStageKind,
+	Text: string,
+	NpcId: string?,
+	EnemyType: string?,
+	Count: number?,
+	Target: string?,
+	BossId: string?,
+}
+
 export type PlayerData = {
 	Version: number,
 	Level: number,

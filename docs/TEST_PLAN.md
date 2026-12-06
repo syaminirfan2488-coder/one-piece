@@ -10,19 +10,17 @@ Two kinds of verification, kept strictly separate:
 ## 1. Automated checks (run before every commit)
 
 ```bash
-stylua --check src                       # every file parses as Luau and is formatted
-selene src                               # lint (needs Roblox std; see README)
-rojo build default.project.json -o build.rbxlx
-cargo run --release --manifest-path tools/luau-test-runner/Cargo.toml -- .
+scripts/verify.sh   # stylua --check, selene, rojo build, Luau unit tests
 ```
-Current unit coverage: `AttackResolver` (chain, reset window, launcher, heavy cooldown, air slam, dash strike fallback, counter priority, config completeness) and `RateLimiter` (burst, refill, cap, key isolation). 20 tests.
+Current unit coverage (35 tests): `AttackResolver` (chain, reset window, launcher, heavy cooldown, air slam, dash strike fallback, counter priority, config completeness), `RateLimiter` (burst, refill, cap, key isolation), and shared config sanity (version format, feature flags, EXP curve, health scaling, save template, lock vs autosave timing, ability slots/bindings/fields/energy/ultimate lockout, quest stage flow and data, rewards, dodge i-frames vs cooldown).
 
 ## 2. Studio smoke test — single player (Steps 2–6)
 Setup: `rojo serve`, connect the Rojo plugin, **Play** (F5). Turn on `CombatConfig.Debug.ShowHitboxes` for 2.6–2.8.
 
 | ID | Steps | Expected |
 |---|---|---|
-| 2.1 | Press Play | Output shows `[Bootstrap] Server ready`. No errors. Island, pier, training ring, 5 dummies appear. In Studio without API access: a clear "NOTHING WILL BE SAVED" warning. |
+| 2.0 | Game Settings → Avatar → R6, press Play | Warning in output + on-screen "needs R15" message; nothing hangs. Set back to R15. |
+| 2.1 | Press Play | Output shows `[Bootstrap] Project Grand Line v0.2.0 server ready in …s` (and per-service Init timings in Studio), then `[Bootstrap] client ready`. No errors. Island, pier, training ring, 5 dummies appear. In Studio without API access: a clear "NOTHING WILL BE SAVED" warning. |
 | 2.2 | Spawn | You stand on the pier holding a cutlass. HUD: player panel, action bar, quest tracker. |
 | 2.3 | Walk/run/sprint | Default 18, `Shift` 28 with wider FOV, `Ctrl` 10. No Shift-lock toggling. |
 | 2.4 | Jump off a height | Hard landing dips camera and puffs dust. |

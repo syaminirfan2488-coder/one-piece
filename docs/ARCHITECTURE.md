@@ -66,8 +66,8 @@ repo/                                   Roblox place
 ├─ src/
 │  ├─ shared/                     ──►   ReplicatedStorage.Shared
 │  │  ├─ Types.luau
-│  │  ├─ Config/  CombatConfig · PlayerConfig · AnimationConfig · SoundConfig
-│  │  │           InputConfig · Theme · VFXConfig
+│  │  ├─ Config/  GameConfig · CombatConfig · PlayerConfig · AbilityConfig · QuestConfig
+│  │  │           AnimationConfig · SoundConfig · InputConfig · Theme · VFXConfig
 │  │  ├─ Combat/  AttackResolver · Physics
 │  │  └─ Utilities/ Net · Signal · Trove · Pool · RateLimiter · Time · ModelUtil
 │  ├─ server/                     ──►   ServerScriptService.Server
@@ -86,17 +86,23 @@ repo/                                   Roblox place
 │                                        ReplicatedStorage.Remotes (5 remotes, project file)
 │                                        ServerStorage.Assets/{EnemyModels,BossModels,Weapons}
 │                                        Lighting (+Atmosphere, Bloom, SunRays, ColorCorrection)
-│                                        Workspace (StreamingEnabled) ← Map/Enemies built at runtime
+│                                        Players (RespawnTime 4)
+│                                        Workspace (StreamingEnabled): Enemies · NPCs · BossArena
+│                                          (+ Map, generated at runtime unless a hand-built Map exists)
 │                                        PlayerGui ← MainHUD, QuestUI, BossUI, MobileControls (code-built)
 ├─ tests/        *.spec.luau unit tests (pure logic)
 ├─ tools/luau-test-runner/   runs tests on the real Luau VM outside Studio
-└─ docs/         GDD · ARCHITECTURE · MILESTONES · TEST_PLAN · PROGRESS · ASSETS
+├─ tools/lint/   offline Selene std fallback
+├─ scripts/verify.sh         all checks in one command
+└─ docs/         GDD · ARCHITECTURE · DEVELOPMENT · MILESTONES · TEST_PLAN · PROGRESS · ASSETS
 ```
 
 Deviations from the suggested structure, and why:
 - **GUIs are built in code** (`UIController`) rather than StarterGui instances: diffable, reviewable, scale-aware, no binary files. Artists can still replace any piece later.
 - **No `CameraController`/`InputController` split from a separate "Controller" folder** — all client controllers share one folder with one bootstrap and explicit order.
 - **`CombatState` and `Hitbox` are modules, not services** — they hold no lifecycle, only data and queries.
+- **`Map` is not declared in the project file** — an existing `Workspace.Map` tells MapService a hand-built map is present, so declaring it would stop island generation.
+- **Ability/Boss/Quest/Reward services are not stubbed** — each is added with its step (their data already lives in `AbilityConfig`/`QuestConfig`), avoiding dead code.
 - **`VFXEvent` (unreliable) added** — cosmetic traffic must not compete with reliable gameplay messages.
 
 ---
