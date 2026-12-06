@@ -390,3 +390,31 @@ A Luau type check (`luau-lsp`) could not be run: the environment refused to exec
 - Tooltips only align correctly while the HUD is unrotated.
 
 **9. Next task.** Run TEST_PLAN H.1–H.9 in Studio and on a phone, then tune portrait framing and fonts.
+
+## Entry 9 — Balancing and beatability update
+
+**1. Objective.** The game was too hard to finish. Make it genuinely beatable with exactly three opponents: the WEST Veteran (easy), the EAST Elite (medium) and the NORTH Iron Captain (hard but beatable). Make progression matter, and keep combat fair. Do this without fake difficulty settings, client-trusted damage or an invincible player.
+
+**2. Diagnosis.** See `docs/BALANCE.md` §1. In short:
+- The player did not scale with level.
+- There was no real healing.
+- The boss had 2400 HP, heavy hits, escalating multipliers and short recoveries.
+- A 7-enemy camp with long aggro range sat at the start.
+- Enemies aggroed through walls.
+- The Duelist parried 35 % of swings.
+- Enemies had no punish windows.
+
+**3. Changes.** All numbers are in `docs/BALANCE.md` §3, and code changes in §4.
+- **Player.** 150 base HP, +15 HP / +8 % damage / +3 % defense per level. Stronger attacks. More forgiving dodge and parry. Server-side healing: regen, kill heal, parry heal, phase heal, level-up heal.
+- **Enemies.** One Veteran in the west and one Elite at the east forest edge. They have line-of-sight aggro and recovery scaling.
+- **Boss.** 1400 HP and lower damage. Long recoveries and gentle phase multipliers; phases add patterns.
+- **Quest.** Now 8 steps: Veteran, then Elite.
+
+**4. Tests executed (cloud, no Studio).** `scripts/verify.sh`: StyLua ✅, Selene (offline std) ✅, Rojo build ✅, unit tests ✅ **186/186**. New: `tests/Balance.spec.luau`. Updated: EnemyConfig, IslandLayout, Quest and Config specs.
+
+**5. Not yet verified.** Win rates and feel, which need Studio playtests (`TEST_PLAN.md` §2e, B.1–B.14). **No Studio runtime test has been executed.**
+
+**6. Remaining problems.** Abilities, crits and a coin shop do not exist yet, so they were not tuned (BALANCE.md §6). Old mid-quest saves shift one step.
+
+**7. Next task.** Playtest B.1–B.14 with 3–5 fresh testers. Record win rates and tune with BALANCE.md §7.
+

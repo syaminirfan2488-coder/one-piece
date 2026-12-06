@@ -23,10 +23,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
+local PlayerConfig = require(ReplicatedStorage.Shared.Config.PlayerConfig)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Signal = require(ReplicatedStorage.Shared.Utilities.Signal)
 
 local RewardCalculator = require(script.Parent.Parent.Utilities.RewardCalculator)
+local CharacterService = require(script.Parent.CharacterService)
 local EnemyService = require(script.Parent.EnemyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
@@ -39,6 +41,7 @@ export type GrantOptions = {
 	firstClearBonus: RewardCalculator.Reward?,
 	minShare: number,
 	filter: ((Player) -> boolean)?, -- extra eligibility (boss: was a participant)
+	heal: number?, -- share of max health restored for each paid player
 }
 
 local paid: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -75,6 +78,10 @@ function RewardService:Grant(enemy: EnemyService.Enemy, options: GrantOptions): 
 				profile.Stats.EnemiesDefeated += 1
 			end
 		end)
+		-- Heal first: a level-up from AddExp then tops the player up fully.
+		if options.heal and options.heal > 0 then
+			CharacterService:Heal(player, options.heal)
+		end
 		PlayerDataService:AddExp(player, reward.Exp)
 		PlayerDataService:AddCoins(player, reward.Coins)
 
@@ -101,6 +108,7 @@ function RewardService:Init()
 			kind = "Enemy",
 			base = config.Rewards,
 			minShare = EnemyConfig.MinContributionShare,
+			heal = if config.HealOnKill then PlayerConfig.Healing.OnKill else nil,
 		})
 	end)
 end

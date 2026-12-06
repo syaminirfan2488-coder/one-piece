@@ -5,7 +5,7 @@ Roblox third-person anime pirate action RPG prototype (codename). Combat-first, 
 > Codename only — pick an original public title before release (see `docs/GDD.md`).
 
 ## Status
-Stages 1–6 complete in code: **Saltmere Isle** (harbor, village, training ring, pirate camp, forest with hidden treasure, boss arena), the 7-step quest *The First Voyage* with NPC dialogue and waypoints, movement, lock-on, 9 sword attacks, block/perfect block/counter/dodge, three pirate enemy types with AI, **The Iron Captain** boss (3 phases), a responsive HUD for PC, gamepad and touch (virtual joystick, touch button cluster, layouts tested at 34 screen sizes) and saving. Audited in Stage 6 (`docs/AUDIT.md`). Statically verified (lint, build, 151 unit tests) **but not yet run in Roblox Studio**. See `docs/PROGRESS.md`.
+Stages 1–6 complete in code: **Saltmere Isle** (harbor, village, training ring, pirate camp, forest with hidden treasure, boss arena), the 8-step quest *The First Voyage* with NPC dialogue and waypoints, movement, lock-on, 9 sword attacks, block/perfect block/counter/dodge, three opponents balanced to be beatable (Pirate Veteran, Elite Bosun and **The Iron Captain** boss with 3 phases; `docs/BALANCE.md`), a responsive HUD for PC, gamepad and touch (virtual joystick, touch button cluster, layouts tested at 34 screen sizes) and saving. Audited in Stage 6 (`docs/AUDIT.md`). Statically verified (lint, build, 151 unit tests) **but not yet run in Roblox Studio**. See `docs/PROGRESS.md`.
 
 ## Run it
 1. Install the toolchain: [Rokit](https://github.com/rojo-rbx/rokit) then `rokit install` (Rojo, Selene, StyLua).
@@ -35,4 +35,4 @@ scripts/verify.sh   # format, lint, build, unit tests - must pass before every c
 ```
 
 ## Docs
-`docs/SETUP.md` (exact setup steps) · `docs/UI.md` (HUD + touch controls) · `docs/COMBAT.md` (combat framework) · `docs/DEVELOPMENT.md` (workflow, conventions) · `docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/PROGRESS.md` (log — start here when resuming).
+`docs/SETUP.md` (exact setup steps) · `docs/UI.md` (HUD + touch controls) · `docs/COMBAT.md` (combat framework) · `docs/DEVELOPMENT.md` (workflow, conventions) · `docs/GDD.md` (design) · `docs/ARCHITECTURE.md` (architecture, folders, dependency map) · `docs/MILESTONES.md` · `docs/TEST_PLAN.md` · `docs/ASSETS.md` (adding animations/sounds/models) · `docs/BALANCE.md` (difficulty, all balance numbers) · `docs/PROGRESS.md` (log — start here when resuming).

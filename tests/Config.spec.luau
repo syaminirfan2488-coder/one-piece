@@ -123,13 +123,17 @@ describe("AbilityConfig", function()
 end)
 
 describe("QuestConfig", function()
-	it("FirstVoyage follows the designed 7-step flow", function()
+	it("FirstVoyage follows the designed 8-step flow", function()
 		local quest = QuestConfig.Quests.FirstVoyage
 		local kinds = {}
 		for _, stage in quest.Stages do
 			table.insert(kinds, stage.Kind)
 		end
-		expectEqual(table.concat(kinds, ","), "Talk,Train,Defeat,Discover,Enter,DefeatBoss,Talk", "stages")
+		expectEqual(
+			table.concat(kinds, ","),
+			"Talk,Train,Defeat,Defeat,Discover,Enter,DefeatBoss,Talk",
+			"stages"
+		)
 	end)
 
 	it("stages carry the data their kind needs", function()

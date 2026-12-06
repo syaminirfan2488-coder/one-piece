@@ -458,6 +458,8 @@ local LEAF = { Color3.fromRGB(62, 120, 58), Color3.fromRGB(78, 138, 62), Color3.
 
 local function buildForest(parent: Instance)
 	local folder = folderIn(parent, "Forest")
+	local elite = L.EliteSpawn
+	marker("Elite", Vector3.new(elite.x, GROUND + 3, elite.z), folder, elite.yaw)
 	for index, tree in L.ForestTrees do
 		local x, z, scale = tree[1], tree[2], tree[3]
 		local trunkHeight = 10 * scale

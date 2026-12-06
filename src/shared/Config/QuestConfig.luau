@@ -42,12 +42,17 @@ QuestConfig.Quests = {
 				Kind = "Train", Target = "TrainingDummy", AttackId = "M1_4", Count = 1, Waypoint = "TrainingRing",
 				Text = "Finish a full 4-hit combo on a Training Dummy",
 				Reward = { Exp = 60, Coins = 0 },
-				Done = "Good form. Now the pirate camp to the west.",
+				Done = "Good form. Now the pirate camp to the west - their Veteran is waiting.",
 			},
 			{
-				Kind = "Defeat", EnemyType = "Deckhand", Count = 5, Waypoint = "PirateCamp",
-				Text = "Defeat pirate Deckhands at the camp",
-				Done = "The camp is shaken. Rumour says they buried loot in the forest to the east.",
+				Kind = "Defeat", EnemyType = "Veteran", Count = 1, Waypoint = "PirateCamp",
+				Text = "Defeat the pirate Veteran at the west camp",
+				Done = "One down. Their Elite Bosun guards the forest edge to the east.",
+			},
+			{
+				Kind = "Defeat", EnemyType = "Elite", Count = 1, Waypoint = "EliteGround",
+				Text = "Defeat the Elite Bosun at the east forest edge",
+				Done = "The Bosun is down. Rumour says they buried loot in the forest behind him.",
 			},
 			{
 				Kind = "Discover", Target = "HiddenTreasure", Waypoint = "ForestEdge",

@@ -17,7 +17,7 @@ NPCConfig.Npcs = {
 		PantsColor = Color3.fromRGB(60, 52, 44),
 		PromptDistance = 10,
 		Ambient = {
-			"Mind the Deckhands west of the training ring. They bite.",
+			"A pirate Veteran holds the camp west of the training ring. Beat the Veteran first, then the Elite to the east.",
 			"The tide's been strange since the Iron Captain came.",
 			"Saltmere was a quiet harbor once. It will be again.",
 		},

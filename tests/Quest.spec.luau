@@ -40,15 +40,13 @@ describe("First Voyage walkthrough", function()
 			"train"
 		)
 
-		for i = 1, 4 do
-			local outcome = step({ kind = "Defeat", archetype = "Deckhand" })
-			expectEqual(outcome.advanced, false, "kill " .. i)
-			expectEqual(entry.Progress, i, "progress")
-		end
-		step({ kind = "Defeat", archetype = "Duelist" }) -- other enemies do not count
-		expectEqual(entry.Progress, 4, "duelist ignored")
-		expectEqual(step({ kind = "Defeat", archetype = "Deckhand" }).advanced, true, "5th kill")
+		-- West: the Veteran. The Elite does not count yet (no skipping).
+		expectEqual(step({ kind = "Defeat", archetype = "Elite" }).changed, false, "elite early")
+		expectEqual(step({ kind = "Defeat", archetype = "Veteran" }).advanced, true, "veteran")
 		expectEqual(entry.Progress, 0, "progress reset for next stage")
+		-- East: the Elite. Another Veteran kill does not count for it.
+		expectEqual(step({ kind = "Defeat", archetype = "Veteran" }).changed, false, "veteran again")
+		expectEqual(step({ kind = "Defeat", archetype = "Elite" }).advanced, true, "elite")
 
 		expectEqual(step({ kind = "Discover", target = "HiddenTreasure" }).advanced, true, "treasure")
 		expectEqual(step({ kind = "Enter", target = "BossArena" }).advanced, true, "arena")
@@ -76,10 +74,19 @@ describe("First Voyage walkthrough", function()
 	end)
 
 	it("describes counted stages with progress", function()
-		local entry = { Stage = 3, Completed = false, Progress = 2 }
-		expectEqual(QuestLogic.describe(quest, entry), "Defeat pirate Deckhands at the camp (2/5)", "text")
+		local entry = { Stage = 2, Completed = false, Progress = 0 }
 		expectEqual(
-			QuestLogic.describe(quest, { Stage = 7, Completed = true, Progress = 0 }),
+			QuestLogic.describe(quest, entry),
+			"Finish a full 4-hit combo on a Training Dummy",
+			"single-count stage has no counter"
+		)
+		expectEqual(
+			QuestLogic.describe(quest, { Stage = 3, Completed = false, Progress = 0 }),
+			"Defeat the pirate Veteran at the west camp",
+			"veteran stage"
+		)
+		expectEqual(
+			QuestLogic.describe(quest, { Stage = #quest.Stages, Completed = true, Progress = 0 }),
 			"Complete",
 			"done"
 		)

@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
+local PlayerConfig = require(ReplicatedStorage.Shared.Config.PlayerConfig)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Physics = require(ReplicatedStorage.Shared.Combat.Physics)
 local Signal = require(ReplicatedStorage.Shared.Utilities.Signal)
@@ -36,6 +37,7 @@ local Time = require(ReplicatedStorage.Shared.Utilities.Time)
 local AIUtil = require(script.Parent.Parent.AI.AIUtil)
 local BossLogic = require(script.Parent.Parent.AI.BossLogic)
 local CombatState = require(script.Parent.Parent.Combat.CombatState)
+local CharacterService = require(script.Parent.CharacterService)
 local CombatService = require(script.Parent.CombatService)
 local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
@@ -498,6 +500,8 @@ function BossService:_transition(nextPhase: number)
 	applyPhase(nextPhase)
 	for player in encounter.participants do
 		sendTo(player, Net.UIEvents.BossPhase, enemy.model, nextPhase, phaseData().Name, duration)
+		-- Breather: every fighter recovers some health while the boss roars.
+		CharacterService:Heal(player, PlayerConfig.Healing.OnBossPhase)
 	end
 	-- Harmless shockwave for readability: the roar, not a hit.
 	Net.VFX:FireAllClients(Net.VFXEvents.Shockwave, enemy.state.root.Position, 18, "Roar")

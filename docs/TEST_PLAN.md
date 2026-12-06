@@ -52,19 +52,19 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 
 | ID | Steps | Expected |
 |---|---|---|
-| 3.1 | Walk towards the camp | Deckhands patrol near home; within ~40 studs they run at you. Every enemy swing shows a gold glint first. |
-| 3.2 | Stand among 4+ Deckhands | At most 2 attack at once; others circle at range (Properties → attribute `AIState` = Wait). |
-| 3.3 | Run ~80 studs from the camp | Enemies give up, walk home, heal to full. |
-| 3.4 | Kill a Deckhand | Toast `Deckhand defeated +35 EXP +12 Coins`; Coins in leaderstats rise; it respawns after 20 s. |
-| 3.5 | Swing at the Duelist repeatedly | Sometimes "PERFECT" on you (it parried) — you are stunned; it back-steps after 2 clean hits. |
-| 3.6 | Fight the Bosun Brute | Light hits don't flinch it; after ~60 damage: gold ring, "STAGGER", it stands helpless ~1.8 s. Its Heavy shows a **red** glint (guard break). |
-| 3.7 | Enter the arena | Boss bar + "THE IRON CAPTAIN" banner, roar, camera eases toward him; you can still move. Hits during intro show "IMMUNE". |
+| 3.1 | Walk towards the camp | Exactly **one** enemy there: the Pirate Veteran. It notices you only within ~26 studs **and** with a clear line of sight (hide behind a tent: it does not aggro through it). Every swing shows a gold glint first. |
+| 3.2 | Walk east to the forest edge | Exactly **one** Elite Bosun at the forest's west edge, facing the island centre. Nothing else attacks you on the way. |
+| 3.3 | Run ~55 studs from either enemy | It gives up, walks home, heals to full. |
+| 3.4 | Kill the Veteran | Toast `Pirate Veteran defeated +150 EXP +50 Coins`; you heal ~35 % and reach level 2 (full heal, max HP 165); it respawns after 30 s. |
+| 3.5 | Fight the Elite | Light hits don't flinch it until ~40 damage lands, then "STAGGER" for 2 s. Its Heavy shows a **red** glint (guard break: dodge it). It sometimes (~12 %) perfect-blocks a swing and back-steps after 3 hits. |
+| 3.6 | After any enemy pattern | It stands still for a visible beat (long recovery + pause): you always have time for at least 2 hits. |
+| 3.7 | Enter the arena | Boss bar + "THE IRON CAPTAIN" banner, roar, camera eases toward it; you can still move. Hits during intro show "IMMUNE". |
 | 3.8 | Phase I | Cleave combo (3 swings, glints), Slam (red circle filling in ~1 s), Charge (red lane). Dodging out/through avoids damage; perfect block works on cleaves. |
 | 3.9 | Break poise | Poise bar (thin gold under health) empties → stagger 2.5 s, markers on the ground vanish. |
-| 3.10 | Bring him below 66 % / 33 % | Phase banner, roar, brief IMMUNE; phase label updates; Phase III adds Anchorfall (3 circles at your position in sequence). |
+| 3.10 | Bring it below 66 % / 33 % | Phase banner, roar, brief IMMUNE, every fighter heals 20 %; phase label updates; Phase III adds Anchorfall (3 circles at your position in sequence). |
 | 3.11 | Leave the arena mid-fight | "You left the arena", bar hides; after 6 s alone the boss resets (full health). |
 | 3.12 | Die to the boss | Bar hides; boss resets 6 s later if nobody else is inside. |
-| 3.13 | Defeat him | VICTORY banner + camera focus, then reward panel (+600 EXP +400 Coins, plus first-clear bonus once). Second kill: no bonus. Respawns after 60 s. |
+| 3.13 | Defeat it | VICTORY banner + camera focus, then reward panel (+600 EXP +400 Coins, plus first-clear bonus once). Second kill: no bonus. Respawns after 60 s. |
 | 3.14 | 2 players: one deals a single hit, the other the rest | Only the player above 5 % of damage is paid. |
 | 3.15 | Performance | Server Script Activity: EnemyService + BossService well under 3 % with all enemies active. |
 
@@ -74,16 +74,37 @@ Pirate camp: west of the training ring. Arena: north (stone circle with pillars,
 | 4.1 | Play | Output: `[MapService] Saltmere Isle built: N parts, M lights` with N ≤ 700, M ≤ 16. No yellow budget warning. |
 | 4.2 | Look around from the pier | Wrecked ship beside the pier, Wren in front of a hut, harbor sign, dirt path inland; waypoint diamond over Wren with distance. |
 | 4.3 | Walk each path | Village (6 houses, well, stalls), ring, camp (west), forest (east), arena (north). No floating/buried props, roofs are pitched (not V-shaped), doors face the plaza. |
-| 4.4 | Talk to Wren (E / tap) | 4 lines of dialogue; tapping finishes/advances; tracker → "2/7 Finish a full 4-hit combo..."; waypoint moves to the ring. Talking again: an ambient line. |
-| 4.5 | 4-hit combo on a Training Dummy | Toast, +60 EXP, step 3/7, waypoint at the camp. Combos on the Guard Dummy do not count. |
-| 4.6 | Kill Deckhands | Tracker counts (1/5)...(5/5); Duelist/Brute kills don't count; at 5 the toast hints at the forest. |
-| 4.7 | Search the chest | Before step 4: "rusted lock" message, nothing granted. On step 4: TREASURE FOUND banner, +120 EXP +150 Coins, step 5/7. Searching again: lock message, no second reward. |
-| 4.8 | Walk into the arena | Step 6/7 immediately (and the boss intro starts). |
-| 4.9 | Defeat the boss | Step 7/7, waypoint back to Wren. |
+| 4.4 | Talk to Wren (E / tap) | 4 lines of dialogue; tapping finishes/advances; tracker → "2/8 Finish a full 4-hit combo..."; waypoint moves to the ring. Talking again: an ambient line. |
+| 4.5 | 4-hit combo on a Training Dummy | Toast, +60 EXP, step 3/8, waypoint at the camp. Combos on the Guard Dummy do not count. |
+| 4.6 | Kill the Veteran | Step 4/8 "Defeat the Elite Bosun...", waypoint moves to the east forest edge. Killing the Elite *before* this does not count. |
+| 4.6b | Kill the Elite | Step 5/8 (treasure); the toast hints at the forest. Killing the Veteran again does not count. |
+| 4.7 | Search the chest | Before step 5: "rusted lock" message, nothing granted. On step 5: TREASURE FOUND banner, +120 EXP +150 Coins, step 6/8. Searching again: lock message, no second reward. |
+| 4.8 | Walk into the arena | Step 7/8 immediately (and the boss intro starts). |
+| 4.9 | Defeat the boss | Step 8/8, waypoint back to Wren. |
 | 4.10 | Talk to Wren | Dialogue, QUEST COMPLETE banner, reward panel with +600 EXP +500 Coins and "POWER AWAKENED: TIDECALLER". Pressing Z afterwards: "Tidecaller awakened..." |
 | 4.11 | Rejoin (published place) mid-quest | Tracker resumes at the same step and count. |
 | 4.12 | Phone / device emulator | Dialogue box, tracker and boss bar never overlap the thumbstick or buttons; Talk/Search prompts are tappable; waypoint readable. |
 | 4.13 | Performance (phone) | MicroProfiler / Shift+F5: ≥ 30 FPS on a low-end phone, 60 on mid-tier around the village and forest. |
+
+### 2e. Balance & beatability (acceptance)
+Numbers come from `docs/BALANCE.md`. `tests/Balance.spec.luau` checks the maths; these steps check the *feel* and are the only way to measure win rates. Use a fresh profile (Studio play solo uses an in-memory profile, so every Play starts at level 1). Record wins/losses per fight; aim for Veteran 85–95 %, Elite 65–80 %, boss 50–70 % over ~10 attempts each by testers who have not memorised the fights.
+
+| ID | Steps | Expected |
+|---|---|---|
+| B.1 | Count opponents (Explorer → Workspace → Enemies while playing) | Training dummies + `Pirate Veteran` + `Elite Bosun` + `The Iron Captain`. Nothing else, no duplicates after respawns. |
+| B.2 | Level 1, fight the Veteran using only M1 | Win with health to spare. Dying takes ~27 slashes. |
+| B.3 | Fight the Veteran while blocking every swing | Very little damage gets through (chip only); guard lasts several patterns. |
+| B.4 | Dodge through a Veteran swing | No damage (0.35 s i-frames); dodge is ready again after 1.1 s. |
+| B.5 | Level 2, fight the Elite | Needs blocking or dodging its red-glint Heavy; ~11 full combos to kill; dying takes ~25 slashes or ~10 heavies. |
+| B.6 | Stand out of combat for 5 s after a fight | Health regenerates ~6 % of max per second (full in ~17 s). While fighting: only a slow trickle. |
+| B.7 | Perfect-block (tap block just before a hit) | "PERFECT", the attacker is stunned, you heal 4 % of max HP. |
+| B.8 | Level 3, boss Phase I | Each attack has a clear tell (glint or ground marker) and a visible recovery after it. A 4-hit combo fits after Slam / Charge / the third cleave. |
+| B.9 | Boss Phase II / III | Phase banner heals you 20 %. New attacks appear (Double Slam, Charge→Slam, then Anchorfall); damage rises only 10 % / 20 %. |
+| B.10 | Take hits on purpose in Phase III | You survive ~9 of the biggest hits from full health at level 3. |
+| B.11 | Try to get stun-locked by any opponent | Never: after the last hit of a pattern you can always move/dodge before the next one. |
+| B.12 | Hide behind a wall/rock/tent near an enemy | It does not notice you until you step into view (or within its range with sight). |
+| B.13 | 2 players vs the boss | Both get phase heals and rewards (≥ 5 % damage each); only one enemy attacks each player at a time from the Veteran/Elite. |
+| B.14 | Exploit check: client command bar `game.Players.LocalPlayer.Character.Humanoid.Health = 9999` | Not replicated; the server value is unchanged (health is server-owned). |
 
 ## 3. Mobile (Studio device emulator + one real phone)
 | ID | Check | Expected |
@@ -138,7 +159,7 @@ Server heartbeat < 2 ms with 3 players + 10 enemies; client 60 FPS PC, ≥ 50 FP
 
 | # | Test | Expected |
 |---|---|---|
-| H.1 | Enter the arena | HUD slides in: portrait (live render of the Iron Captain), LV 18, BOSS · ISLAND WARLORD, name types in, HP fills, phase 1 medallion, threat HIGH, Immune icon during the intro |
+| H.1 | Enter the arena | HUD slides in: portrait (live render of the Iron Captain), LV 8, BOSS · ISLAND WARLORD, name types in, HP fills, phase 1 medallion, threat HIGH, Immune icon during the intro |
 | H.2 | Hit the boss | Fill drops, amber chip drains after a beat, numbers count down; big hits flash and shake the bar |
 | H.3 | Break its poise | Gold poise line empties; Staggered icon with a draining cooldown |
 | H.4 | Cross 66 % / 33 % | Medallion rolls to 2 / 3 with burst, segment fills, gold sweep, portrait ring; threat SEVERE / EXTREME; Fury and Haste light up with +% badges |

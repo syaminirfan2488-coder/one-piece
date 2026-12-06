@@ -113,12 +113,15 @@ IslandLayout.Rocks = {
 IslandLayout.Treasure = { x = 100, z = -32, yaw = math.rad(-120) }
 
 -- Pirate camp spawn markers (offsets from the camp centre) and its yaw.
+-- WEST: exactly one opponent, the Veteran (the easy first fight).
 IslandLayout.CampFacing = -math.pi / 2 -- towards the island centre (+X)
 IslandLayout.CampSpawns = {
-	Deckhand = { { 10, 8 }, { -6, 14 }, { -10, -2 }, { 6, -6 }, { 16, 0 } },
-	Duelist = { { -2, -18 } },
-	BosunBrute = { { -16, -6 } },
+	Veteran = { { 6, -6 } },
 }
+
+-- EAST: exactly one Elite, standing guard at the west edge of the forest,
+-- facing the island centre (yaw +pi/2 = facing -X). Absolute x, z.
+IslandLayout.EliteSpawn = { x = 52, z = -6, yaw = math.pi / 2 }
 
 IslandLayout.Signs = { -- 2 parts each
 	{ x = 12,  z = 119, yaw = math.pi,           text = "SALTMERE HARBOR" },
@@ -134,6 +137,7 @@ IslandLayout.QuestPoints = {
 	TrainingRing     = { x = 0, z = 40 },
 	PirateCamp       = { x = -80, z = -2 },
 	ForestEdge       = { x = 60, z = -6 },
+	EliteGround      = { x = 52, z = -6 },
 	BossArena        = { x = 0, z = -80, radius = 34 },
 	HiddenTreasure   = { x = 100, z = -32 },
 }

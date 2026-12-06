@@ -1,8 +1,10 @@
 --[[
 	CharacterService
 	Prepares every player character for combat: registers combat state,
-	equips the saved weapon, applies level-based max health, and runs the
-	single energy regeneration loop for all players.
+	equips the saved weapon, applies level-based stats (max health, outgoing
+	damage, defense), and runs the single regeneration loop for all players
+	(energy + server-side health regen, which replaces Roblox's default
+	"Health" script). Heal() is the one way other services restore health.
 
 	Energy lives on the Player as attributes (Energy / MaxEnergy). Only the
 	server writes them; abilities spend energy through SpendEnergy().
@@ -18,6 +20,7 @@ local Time = require(ReplicatedStorage.Shared.Utilities.Time)
 
 local CombatState = require(script.Parent.Parent.Combat.CombatState)
 local WeaponBuilder = require(script.Parent.Parent.Utilities.WeaponBuilder)
+local CombatService = require(script.Parent.CombatService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local CharacterService = {}
@@ -26,7 +29,17 @@ local ENERGY_TICK = 0.25
 
 local warnedR6: { [Player]: boolean } = {}
 
-local function applyLevelStats(player: Player)
+-- Outgoing damage and defense from level live on the server-side CombatState;
+-- the client never sends or computes damage.
+local function applyCombatScaling(character: Model?, level: number)
+	local state = character and CombatState.Get(character)
+	if state then
+		state.damageMultiplier = PlayerConfig.DamageMultiplierFor(level)
+		state.damageTakenMultiplier = PlayerConfig.DamageTakenMultiplierFor(level)
+	end
+end
+
+local function applyLevelStats(player: Player, fullHeal: boolean?)
 	local character = player.Character
 	local humanoid = ModelUtil.getHumanoid(character)
 	local data = PlayerDataService:Get(player)
@@ -36,7 +49,11 @@ local function applyLevelStats(player: Player)
 	local maxHealth = PlayerConfig.MaxHealthFor(data.Level)
 	local ratio = if humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 1
 	humanoid.MaxHealth = maxHealth
-	humanoid.Health = math.max(1, maxHealth * ratio)
+	if humanoid.Health > 0 then
+		local healed = if fullHeal then math.max(ratio, PlayerConfig.Healing.OnLevelUp) else ratio
+		humanoid.Health = math.max(1, maxHealth * math.min(healed, 1))
+	end
+	applyCombatScaling(character, data.Level)
 end
 
 local function onCharacterAdded(player: Player, character: Model)
@@ -67,7 +84,15 @@ local function onCharacterAdded(player: Player, character: Model)
 
 	CombatState.Register(character, player)
 
+	-- Roblox's default regen script would heal on the client-visible humanoid
+	-- outside our rules; the server loop below replaces it.
+	local defaultRegen = character:FindFirstChild("Health")
+	if defaultRegen and defaultRegen:IsA("Script") then
+		defaultRegen:Destroy()
+	end
+
 	local data = PlayerDataService:Get(player)
+	applyCombatScaling(character, if data then data.Level else 1)
 	WeaponBuilder.Equip(character, if data then data.Weapon else "Cutlass")
 
 	-- Full health on spawn at the current level.
@@ -109,6 +134,18 @@ function CharacterService:SpendEnergy(player: Player, amount: number): boolean
 	return true
 end
 
+-- Restore `fraction` of the player's max health (server only). Returns the
+-- amount healed. Does nothing for dead characters.
+function CharacterService:Heal(player: Player, fraction: number): number
+	local humanoid = ModelUtil.getHumanoid(player.Character)
+	if not humanoid or humanoid.Health <= 0 or type(fraction) ~= "number" or fraction <= 0 then
+		return 0
+	end
+	local before = humanoid.Health
+	humanoid.Health = math.min(humanoid.MaxHealth, before + humanoid.MaxHealth * fraction)
+	return humanoid.Health - before
+end
+
 function CharacterService:Init()
 	PlayerDataService.Loaded:Connect(function(player)
 		applyLevelStats(player)
@@ -122,7 +159,15 @@ function CharacterService:Init()
 			end
 		end
 	end)
-	PlayerDataService.LevelChanged:Connect(applyLevelStats)
+	PlayerDataService.LevelChanged:Connect(function(player)
+		applyLevelStats(player, true)
+	end)
+	-- A perfect block (parry) is rewarded with a little health.
+	CombatService.HitResolved:Connect(function(_attacker, victim, _damage, result)
+		if result == "PerfectBlock" and victim.isPlayer and victim.player then
+			self:Heal(victim.player, PlayerConfig.Healing.OnPerfectBlock)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		warnedR6[player] = nil
 	end)
@@ -141,11 +186,22 @@ function CharacterService:Start()
 			CombatState.Tick(dt)
 			local now = Time.now()
 			for _, player in Players:GetPlayers() do
+				local character = player.Character
+				local inCombat = character ~= nil and (character:GetAttribute("InCombatUntil") or 0) > now
+
+				-- Health: fast regen once out of combat, a trickle while fighting.
+				local humanoid = ModelUtil.getHumanoid(character)
+				if humanoid and humanoid.Health > 0 and humanoid.Health < humanoid.MaxHealth then
+					local share = if inCombat
+						then PlayerConfig.Healing.InCombatPerSecond
+						else PlayerConfig.Healing.OutOfCombatPerSecond
+					humanoid.Health =
+						math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * share * dt)
+				end
+
 				local max = player:GetAttribute("MaxEnergy")
 				local energy = player:GetAttribute("Energy")
 				if type(max) == "number" and type(energy) == "number" and energy < max then
-					local character = player.Character
-					local inCombat = character and (character:GetAttribute("InCombatUntil") or 0) > now
 					local rate = PlayerConfig.EnergyRegenPerSecond * (if inCombat then 0.6 else 1)
 					player:SetAttribute("Energy", math.min(max, energy + rate * dt))
 				end

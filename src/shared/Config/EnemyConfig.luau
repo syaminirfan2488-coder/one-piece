@@ -20,6 +20,11 @@
 	  ReactiveBlockChance  chance to time a PERFECT block on a player's swing
 	  DodgeAfterHits  dodge back after taking this many hits in 2s (0 = never)
 	  MaxAttackers    engagement limit: at most N enemies attack one player at once
+
+	Top-level fields: DamageMultiplier, WindupScale, RecoveryScale (>1 = longer
+	punish window after each attack), Poise/StaggerTime, Rewards, QuestTag,
+	HealOnKill (killers get PlayerConfig.Healing.OnKill).
+	Enemies notice players only with line of sight (AIUtil.hasLineOfSight).
 ]]
 
 local EnemyConfig = {}
@@ -48,42 +53,38 @@ EnemyConfig.Archetypes = {
 		DamageMultiplier = 0.5, WindupScale = 3.5, -- ~0.42s swings: reactable
 	},
 
-	-- Pirates --------------------------------------------------------------
-	Deckhand = {
-		Rig = { Name = "Deckhand", Title = "Lv. 3", TemplateName = "Deckhand", ShirtColor = Color3.fromRGB(150, 60, 50),
-			PantsColor = Color3.fromRGB(60, 50, 40), MaxHealth = 80, WalkSpeed = 13 },
-		Weapon = "Cutlass", Brain = "Melee", RespawnTime = 20,
-		DamageMultiplier = 0.7, WindupScale = 2.4,
-		Rewards = { Exp = 35, Coins = 12 }, QuestTag = "Deckhand",
-		AI = {
-			DetectRange = 40, LeashRange = 75, AttackRange = 6.5, PatrolRadius = 12, PatrolSpeed = 7, ChaseSpeed = 14,
-			Patterns = { { "M1", "M1", "M1" }, { "M1", "M1" } }, PatternPause = { 1.4, 2.2 },
-			BlockChance = 0.15, ReactiveBlockChance = 0, DodgeAfterHits = 0, MaxAttackers = 2,
-		},
-	},
-	Duelist = {
-		Rig = { Name = "Duelist", Title = "Lv. 6", TemplateName = "Duelist", ShirtColor = Color3.fromRGB(40, 40, 60),
-			PantsColor = Color3.fromRGB(25, 25, 35), MaxHealth = 160, WalkSpeed = 15 },
+	-- Opponents -------------------------------------------------------------
+	--[[
+		The island has exactly three opponents, in difficulty order:
+		  WEST  Veteran     (pirate camp)   easy: slow, readable, long punish windows
+		  EAST  Elite       (forest edge)   medium: mixes guard-breaking heavies, blocks a little
+		  NORTH Iron Captain (boss arena)   hard: three phases, see BossConfig
+		RecoveryScale lengthens the recovery after each enemy attack (a >1 value
+		is a punish window); WindupScale lengthens the telegraph.
+	]]
+	Veteran = {
+		Rig = { Name = "Pirate Veteran", Title = "Lv. 2", TemplateName = "Veteran", Scale = 1.1,
+			ShirtColor = Color3.fromRGB(150, 60, 50), PantsColor = Color3.fromRGB(60, 50, 40), MaxHealth = 170, WalkSpeed = 12 },
 		Weapon = "Cutlass", Brain = "Melee", RespawnTime = 30,
-		DamageMultiplier = 0.9, WindupScale = 2.2,
-		Rewards = { Exp = 70, Coins = 25 },
+		DamageMultiplier = 0.8, WindupScale = 3.0, RecoveryScale = 3.0,
+		Rewards = { Exp = 150, Coins = 50 }, QuestTag = "Veteran", HealOnKill = true,
 		AI = {
-			DetectRange = 45, LeashRange = 80, AttackRange = 6.5, PatrolRadius = 0, PatrolSpeed = 0, ChaseSpeed = 16,
-			Patterns = { { "M1", "M1", "M1", "M1" }, { "M1", "Heavy" }, { "Heavy" } }, PatternPause = { 0.9, 1.6 },
-			BlockChance = 0.2, ReactiveBlockChance = 0.35, DodgeAfterHits = 2, MaxAttackers = 2,
+			DetectRange = 26, LeashRange = 50, AttackRange = 6.5, PatrolRadius = 6, PatrolSpeed = 6, ChaseSpeed = 12,
+			Patterns = { { "M1", "M1" }, { "M1" }, { "M1", "M1", "M1" }, { "Heavy" } }, PatternPause = { 2.2, 3.2 },
+			BlockChance = 0.08, ReactiveBlockChance = 0, DodgeAfterHits = 0, MaxAttackers = 1,
 		},
 	},
-	BosunBrute = {
-		Rig = { Name = "Bosun Brute", Title = "Elite", TemplateName = "BosunBrute", Scale = 1.35,
-			ShirtColor = Color3.fromRGB(90, 70, 50), PantsColor = Color3.fromRGB(40, 35, 30), MaxHealth = 400, WalkSpeed = 11 },
+	Elite = {
+		Rig = { Name = "Elite Bosun", Title = "Lv. 5 Elite", TemplateName = "Elite", Scale = 1.3,
+			ShirtColor = Color3.fromRGB(40, 40, 60), PantsColor = Color3.fromRGB(25, 25, 35), MaxHealth = 420, WalkSpeed = 13 },
 		Weapon = "Cutlass", Brain = "Melee", RespawnTime = 45,
-		DamageMultiplier = 1.3, WindupScale = 2.2,
-		Poise = 60, StaggerTime = 1.8, -- hyper-armour: shrugs off stun until 60 damage lands
-		Rewards = { Exp = 150, Coins = 60 },
+		DamageMultiplier = 1.0, WindupScale = 2.2, RecoveryScale = 2.0,
+		Poise = 40, StaggerTime = 2.0, -- shrugs off light hits until 40 damage lands, then staggers
+		Rewards = { Exp = 450, Coins = 150 }, QuestTag = "Elite", HealOnKill = true,
 		AI = {
-			DetectRange = 40, LeashRange = 70, AttackRange = 7.5, PatrolRadius = 6, PatrolSpeed = 5, ChaseSpeed = 12,
-			Patterns = { { "Heavy" }, { "M1", "M1" }, { "M1", "M1", "Heavy" } }, PatternPause = { 1.6, 2.4 },
-			BlockChance = 0, ReactiveBlockChance = 0, DodgeAfterHits = 0, MaxAttackers = 2,
+			DetectRange = 28, LeashRange = 55, AttackRange = 7, PatrolRadius = 4, PatrolSpeed = 5, ChaseSpeed = 13,
+			Patterns = { { "M1", "M1", "M1" }, { "M1", "Heavy" }, { "Heavy" }, { "M1", "M1" } }, PatternPause = { 1.4, 2.2 },
+			BlockChance = 0.15, ReactiveBlockChance = 0.12, DodgeAfterHits = 3, MaxAttackers = 1,
 		},
 	},
 
@@ -91,9 +92,9 @@ EnemyConfig.Archetypes = {
 	IronCaptain = {
 		Rig = { Name = "The Iron Captain", Title = "Boss", TemplateName = "IronCaptain", Scale = 1.9,
 			SkinColor = Color3.fromRGB(150, 110, 90), ShirtColor = Color3.fromRGB(70, 74, 82),
-			PantsColor = Color3.fromRGB(35, 35, 40), MaxHealth = 2400, WalkSpeed = 12, ShowNameplate = false },
+			PantsColor = Color3.fromRGB(35, 35, 40), MaxHealth = 1400, WalkSpeed = 12, ShowNameplate = false },
 		Weapon = "IronCleaver", Brain = "IronCaptain", RespawnTime = 60, CorpseTime = 6,
-		Poise = 90, StaggerTime = 2.5, Boss = true,
+		Poise = 70, StaggerTime = 2.5, Boss = true,
 	},
 }
 -- stylua: ignore end

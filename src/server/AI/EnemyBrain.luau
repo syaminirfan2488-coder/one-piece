@@ -65,7 +65,7 @@ end
 local function findTarget(enemy)
 	local ai = enemy.config.AI
 	return AIUtil.nearestPlayer(enemy.state.root.Position, ai.DetectRange, function(candidate)
-		return withinLeash(enemy, candidate.root.Position)
+		return withinLeash(enemy, candidate.root.Position) and AIUtil.hasLineOfSight(enemy.state, candidate)
 	end)
 end
 

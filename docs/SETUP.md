@@ -31,17 +31,18 @@ Two ways to run the game. **Option A needs nothing but Roblox Studio.**
 You spawn on the pier. Follow the **gold diamond** waypoint; the tracker (top-right) shows the current step.
 1. Walk up the beach to **Harbor Master Wren** (left of the path) → press **E** / tap **Talk**.
 2. Training ring (straight inland) → finish a 4-hit combo on a tan Training Dummy.
-3. Pirate camp (west) → defeat 5 Deckhands.
-4. Whispering Forest (east) → search for the glimmering chest among the boulders → **E** / hold **Search**.
-5. Arena (north) → walk in. 6. Defeat the Iron Captain. 7. Back to Wren → quest complete, Tidecaller unlocked.
+3. Pirate camp (west) → defeat the Pirate Veteran.
+4. Forest edge (east) → defeat the Elite Bosun.
+5. Whispering Forest (east) → search for the glimmering chest among the boulders → **E** / hold **Search**.
+6. Arena (north) → walk in. 7. Defeat the Iron Captain. 8. Back to Wren → quest complete, Tidecaller unlocked.
 
 Testing tip: data is saved per player in Studio's mock store only for the session, so each Play starts the quest fresh.
 
 ## Try the combat (training ring, straight inland from the pier)
 | Goal | Do this | You should see |
 |---|---|---|
-| 4-hit combo | Click ×4 (or hold) on a **Training Dummy** (tan) | 4 swings, numbers 6/6/7/12, 4th knocks it down and away |
-| Heavy | **R** | Slow overhead, 15 dmg, Heavy slot cooldown 3.5 s |
+| 4-hit combo | Click ×4 (or hold) on a **Training Dummy** (tan) | 4 swings, numbers 7/7/8/14 at level 1 (+8 % per level), 4th knocks it down and away |
+| Heavy | **R** | Slow overhead, 18 dmg, Heavy slot cooldown 3.5 s |
 | Launcher → air | Click, click, **R**, then **Space** + click | Dummy flies up, you slam it down |
 | Dash attack | **Q** then click | Dodge, then a long thrust |
 | Guard & guard break | Hit the **Guard Dummy** (blue); then press **R** | "BLOCK" numbers; Heavy shows "GUARD BREAK" |
@@ -53,10 +54,11 @@ Testing tip: data is saved per player in Studio's mock store only for the sessio
 ## Fight enemies and the boss (Stage 3)
 | Where | What | Tips |
 |---|---|---|
-| **Pirate camp** — from the training ring, head west (left when facing inland from the pier) | 5 Deckhands, 1 Duelist, 1 Bosun Brute | Gold glint = block or parry; **red** glint = guard break, dodge it. The Brute ignores flinching until its poise breaks. |
+| **Pirate camp** — from the training ring, head west (left when facing inland from the pier) | **Pirate Veteran** (easy) | Gold glint = block or parry; **red** glint = guard break, dodge it. After each attack it pauses: hit back then. |
+| **Forest edge** — east of the ring | **Elite Bosun** (medium) | Ignores flinching until ~40 damage breaks its poise. Dodge its red-glint Heavy. |
 | **Boss arena** — north of the ring, stone circle | **The Iron Captain** | Red ground markers fill in, then hit: get out before the fill reaches the edge. Break his poise (thin gold bar) to stagger him. |
 
-Full details and tuning: `docs/ENEMIES_AND_BOSS.md`. To make the boss easier while testing, raise `WindupScale` in `BossConfig.Phases` or lower `IronCaptain.Rig.MaxHealth` in `EnemyConfig`.
+Full details and tuning: `docs/ENEMIES_AND_BOSS.md`. Balance numbers and how to tune them: `docs/BALANCE.md`.
 
 **Test with lag** (checks the network fairness features): **File → Studio Settings → Network → Incoming Replication Lag = 0.1** → Play. Perfect blocks and dodges should still work when your timing is right on screen. Set it back to 0 afterwards.
 

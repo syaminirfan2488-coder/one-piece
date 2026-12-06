@@ -111,6 +111,7 @@ function EnemyService:Spawn(archetypeName: string, cframe: CFrame, options: Spaw
 	end
 	state.damageMultiplier = config.DamageMultiplier or 1
 	state.windupScale = config.WindupScale or 1
+	state.recoveryScale = config.RecoveryScale or 1
 	if config.Poise then
 		CombatState.SetPoise(state, config.Poise, config.Poise)
 	end

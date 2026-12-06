@@ -110,6 +110,8 @@ local function dealDamage(attacker: State, victim: State, amount: number): numbe
 	if amount <= 0 or not CombatState.IsAlive(victim) then
 		return 0
 	end
+	-- Defense (player level) is applied here, on the server, for every source.
+	amount *= victim.damageTakenMultiplier or 1
 	local before = victim.humanoid.Health
 	victim.humanoid:TakeDamage(amount)
 	local dealt = before - victim.humanoid.Health
@@ -297,7 +299,9 @@ function CombatService:ExecuteAttack(state: State, attackId: string, aim: Vector
 	local windup = attack.Windup * state.windupScale
 	CombatState.SetBusy(
 		state,
-		windup + attack.Recovery + (if attack.EndsCombo then CombatConfig.ComboEndLag else 0)
+		windup
+			+ attack.Recovery * (state.recoveryScale or 1)
+			+ (if attack.EndsCombo then CombatConfig.ComboEndLag else 0)
 	)
 	CombatState.TagCombat(state)
 
@@ -447,7 +451,10 @@ function CombatService:ExecuteShapedAttack(
 		lastImpact = math.max(lastImpact, (shape.delay or 0) + windup)
 	end
 
-	CombatState.SetBusy(state, lastImpact + attack.Recovery + (opts.extraBusy or 0))
+	CombatState.SetBusy(
+		state,
+		lastImpact + attack.Recovery * (state.recoveryScale or 1) + (opts.extraBusy or 0)
+	)
 	CombatState.TagCombat(state)
 	if attack.Cooldown then
 		CombatState.SetCooldown(state, attackId, attack.Cooldown)

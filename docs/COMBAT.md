@@ -41,10 +41,10 @@ all clients  ─► sparks, slash, damage number, hit-stop, hit reaction (front/
 
 ## Rules (as implemented)
 - **Damage** is computed only on the server: `attack.Damage × attacker.damageMultiplier × verdict.damageScale`, applied with `Humanoid:TakeDamage` (respects ForceFields), attributed per attacker for shared rewards.
-- **Block** works only facing the attacker (`FrontAngleDot`). Chip 10 %, guard −(damage × 2.2), guard regenerates 22/s after 1 s.
-- **Perfect block**: hit within 0.18 s of raising block → attacker stunned 1.1 s and its combo reset; defender gets a 0.7 s counter. Re-raising within 0.35 s of lowering gives no perfect window.
+- **Block** works only facing the attacker (`FrontAngleDot`). Chip 10 %, guard −(damage × 1.6), guard regenerates 22/s after 1 s.
+- **Perfect block**: hit within 0.22 s of raising block → attacker stunned 1.1 s and its combo reset; defender gets a 0.7 s counter. Re-raising within 0.35 s of lowering gives no perfect window.
 - **Guard break**: GuardBreak attacks or empty guard → 1.4 s stun, 50 % damage.
-- **Dodge**: 0.28 s i-frames, 1.5 s cooldown, ground only.
+- **Dodge**: 0.35 s i-frames, 1.1 s cooldown, ground only.
 - **Stun**: interrupts the victim's windup, drops their block, clears queued input, resets their combo. 7 hits in 2.4 s → 1.1 s stun immunity; knockdowns add 0.7 s get-up protection; `poise` gives hyper-armour.
 - **Telegraphs**: `windupScale` slows a combatant's windups (sparring dummy 3.5×); clients are told the real windup.
 
