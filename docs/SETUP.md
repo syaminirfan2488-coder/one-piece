@@ -27,21 +27,21 @@ Two ways to run the game. **Option A needs nothing but Roblox Studio.**
    **or live-sync**: `rojo serve` → in Studio open a new **Baseplate** → **Plugins → Rojo → Connect** → continue at Option A step 4. Edits to `src/` now appear in Studio instantly.
 6. Before committing changes: `scripts/verify.sh` (needs Rust for the unit-test step: `rustup.rs`).
 
-## Play the quest (Stage 4)
-You spawn on the pier. Follow the **gold diamond** waypoint; the tracker (top-right) shows the current step.
-1. Walk up the beach to **Harbor Master Wren** (left of the path) → press **E** / tap **Talk**.
-2. Training ring (straight inland) → finish a 4-hit combo on a tan Training Dummy.
-3. Pirate camp (west) → defeat 5 Deckhands.
-4. Whispering Forest (east) → search for the glimmering chest among the boulders → **E** / hold **Search**.
-5. Arena (north) → walk in. 6. Defeat the Iron Captain. 7. Back to Wren → quest complete, Tidecaller unlocked.
+## Play: the three opponents
+You spawn on the pier and can move and fight at once: no tutorial, no NPC to talk to.
+1. **WEST: Pirate Veteran** at the pirate camp (easy).
+2. **EAST: Elite Bosun** at the forest edge (medium).
+3. **NORTH: The Iron Captain** in the stone arena (hard, 3 phases). Walk into the ring to start the fight; if everyone in the arena dies or leaves, it resets to full health.
 
-Testing tip: data is saved per player in Studio's mock store only for the session, so each Play starts the quest fresh.
+Each win gives EXP (levels raise your health, damage and defense) and coins. Output shows `[EnemyService] opponents ready: ...` when the Veteran and Elite are up. The full Studio check is `docs/TEST_PLAN.md` §2g (tests A–G).
+
+Testing tip: data is saved per player in Studio's mock store only for the session, so each Play starts at level 1.
 
 ## Try the combat (training ring, straight inland from the pier)
 | Goal | Do this | You should see |
 |---|---|---|
-| 4-hit combo | Click ×4 (or hold) on a **Training Dummy** (tan) | 4 swings, numbers 6/6/7/12, 4th knocks it down and away |
-| Heavy | **R** | Slow overhead, 15 dmg, Heavy slot cooldown 3.5 s |
+| 4-hit combo | Click ×4 (or hold) on a **Training Dummy** (tan) | 4 swings, numbers 7/7/8/14 at level 1 (+8 % per level), 4th knocks it down and away |
+| Heavy | **R** | Slow overhead, 18 dmg, Heavy slot cooldown 3.5 s |
 | Launcher → air | Click, click, **R**, then **Space** + click | Dummy flies up, you slam it down |
 | Dash attack | **Q** then click | Dodge, then a long thrust |
 | Guard & guard break | Hit the **Guard Dummy** (blue); then press **R** | "BLOCK" numbers; Heavy shows "GUARD BREAK" |
@@ -53,10 +53,11 @@ Testing tip: data is saved per player in Studio's mock store only for the sessio
 ## Fight enemies and the boss (Stage 3)
 | Where | What | Tips |
 |---|---|---|
-| **Pirate camp** — from the training ring, head west (left when facing inland from the pier) | 5 Deckhands, 1 Duelist, 1 Bosun Brute | Gold glint = block or parry; **red** glint = guard break, dodge it. The Brute ignores flinching until its poise breaks. |
+| **Pirate camp** — from the training ring, head west (left when facing inland from the pier) | **Pirate Veteran** (easy) | Gold glint = block or parry; **red** glint = guard break, dodge it. After each attack it pauses: hit back then. |
+| **Forest edge** — east of the ring | **Elite Bosun** (medium) | Ignores flinching until ~40 damage breaks its poise. Dodge its red-glint Heavy. |
 | **Boss arena** — north of the ring, stone circle | **The Iron Captain** | Red ground markers fill in, then hit: get out before the fill reaches the edge. Break his poise (thin gold bar) to stagger him. |
 
-Full details and tuning: `docs/ENEMIES_AND_BOSS.md`. To make the boss easier while testing, raise `WindupScale` in `BossConfig.Phases` or lower `IronCaptain.Rig.MaxHealth` in `EnemyConfig`.
+Full details and tuning: `docs/ENEMIES_AND_BOSS.md`. Balance numbers and how to tune them: `docs/BALANCE.md`.
 
 **Test with lag** (checks the network fairness features): **File → Studio Settings → Network → Incoming Replication Lag = 0.1** → Play. Perfect blocks and dodges should still work when your timing is right on screen. Set it back to 0 afterwards.
 
@@ -70,14 +71,14 @@ All combat numbers: `src/shared/Config/CombatConfig.luau` (with Rojo, save the f
 ## Troubleshooting
 | Symptom | Cause / fix |
 |---|---|
-| Red error starting `[Bootstrap] <Name>:Init failed` | Boot stopped in that service. Copy the whole red block and send it. |
+| Red error starting `[Bootstrap] <Name>:Init FAILED` (or `:Start` / `:require`) | That one system is disabled; the others still run. ReplicatedStorage's `BootErrors` attribute counts the failures. Copy the whole red block and send it. |
+| An enemy is missing, or Output shows `[EnemyService] <Name> failed to spawn and was removed: ...` | Its setup failed; nothing half-built is left in the world. Copy the line and send it. |
+| Enemies stand still / your hits do nothing | Turn on `CombatConfig.Debug.LogHits` and `EnemyConfig.Debug.LogAI` (TEST_PLAN §2f) and send the Output. Check you opened the **latest** `ProjectGrandLine.rbxlx` (Output's `[Bootstrap]` line shows the version). |
 | "This game needs R15 avatars" | Game Settings → Avatar → R15 (step 5). |
 | No dummies in the ring + `[NPCFactory] could not build rig` | Rig creation failed in your environment. Put any R15 rig named `Training Dummy` in `ServerStorage.Assets.EnemyModels`, or send the error. |
 | Kicked: "save data could not be loaded safely" | DataStore outage or API access off in a published place. Rejoin; check step 8. Nothing was overwritten. |
 | No enemies at the camp / `[EnemyService] ... brain error` | Copy the red/orange text and send it. |
 | `[BossService] no BossArenaCenter / IronCaptain markers` | You use a hand-built `Map` without the boss markers. Tag a part `SpawnMarker:BossArenaCenter` and one `SpawnMarker:IronCaptain`, or delete the Map. |
-| Quest tracker stays on its default text | The client never got a quest update: look for `[QuestService]` or `[Bootstrap] QuestController` errors in Output. |
-| Wren missing | `[NPCService] no SpawnMarker:NPC:HarborMasterWren` → you use a hand-built Map; tag a part `SpawnMarker:NPC:HarborMasterWren`. |
 | Startup warning `[MapService] over mobile budget` | Too many parts/lights were added; see `docs/ISLAND_AND_QUEST.md`. |
 | Island missing, flat grey plate | Something named `Map` already exists in Workspace (the generator then assumes a hand-built map). Delete it. |
 | Attacks feel unresponsive | Make sure nothing else is bound to LMB/R/F/Q; check the Output for `[AntiExploit]` warnings. |

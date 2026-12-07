@@ -94,8 +94,30 @@ function EnemyService:Spawn(archetypeName: string, cframe: CFrame, options: Spaw
 
 	local model = NPCFactory.Create(config.Rig)
 	if not model then
+		warn(`[EnemyService] {archetypeName}: could not build its rig; not spawned`)
 		return nil
 	end
+	-- Everything after the rig exists runs protected: a failure must never
+	-- leave a half-set-up model standing in the world (visible, but with no
+	-- brain and no combat state, so it would ignore players and take no damage).
+	local ok, result = pcall(self._setup, self, archetypeName, config, model, cframe, opts)
+	if not ok then
+		warn(`[EnemyService] {archetypeName} failed to spawn and was removed: {result}`)
+		enemies[model] = nil
+		CombatState.Unregister(model)
+		model:Destroy()
+		return nil
+	end
+	return result
+end
+
+function EnemyService:_setup(
+	archetypeName: string,
+	config: any,
+	model: Model,
+	cframe: CFrame,
+	opts: SpawnOptions
+): Enemy?
 	model:SetAttribute("Archetype", archetypeName)
 	model:PivotTo(cframe)
 	model.Parent = opts.parent or enemyFolder
@@ -106,11 +128,11 @@ function EnemyService:Spawn(archetypeName: string, cframe: CFrame, options: Spaw
 
 	local state = CombatState.Register(model, nil)
 	if not state then
-		model:Destroy()
-		return nil
+		error("rig has no Humanoid / HumanoidRootPart")
 	end
 	state.damageMultiplier = config.DamageMultiplier or 1
 	state.windupScale = config.WindupScale or 1
+	state.recoveryScale = config.RecoveryScale or 1
 	if config.Poise then
 		CombatState.SetPoise(state, config.Poise, config.Poise)
 	end
@@ -220,15 +242,27 @@ function EnemyService:Init()
 end
 
 function EnemyService:Start()
+	local spawned = {}
 	for archetypeName, config in EnemyConfig.Archetypes do
 		if not config.Boss then
-			for _, marker in MapService:GetMarkers(archetypeName) do
+			local markers = MapService:GetMarkers(archetypeName)
+			if config.Brain == "Melee" and #markers == 0 then
+				warn(
+					`[EnemyService] no SpawnMarker:{archetypeName} in Workspace.Map; {archetypeName} will not spawn`
+				)
+			end
+			for _, marker in markers do
 				local cframe = CFrame.new(marker.Position)
 					* CFrame.Angles(0, marker:GetAttribute("Yaw") or math.pi, 0)
-				task.spawn(self.Spawn, self, archetypeName, cframe)
+				local enemy = self:Spawn(archetypeName, cframe)
+				if enemy and config.Brain == "Melee" then
+					local p = marker.Position
+					table.insert(spawned, `{archetypeName} at ({math.floor(p.X)}, {math.floor(p.Z)})`)
+				end
 			end
 		end
 	end
+	print(`[EnemyService] opponents ready: {if #spawned > 0 then table.concat(spawned, ", ") else "none"}`)
 
 	task.spawn(function()
 		while true do

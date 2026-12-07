@@ -152,6 +152,33 @@ describe("Island safety", function()
 		end
 	end)
 
+	it("places exactly one Veteran in the west camp and one Elite at the east forest edge", function()
+		local count = 0
+		for archetype, offsets in L.CampSpawns do
+			expectEqual(archetype, "Veteran", "only the Veteran spawns at the camp")
+			count += #offsets
+		end
+		expectEqual(count, 1, "one Veteran")
+		local elite, forest = L.EliteSpawn, L.Zones.Forest
+		assert(elite.x > 0, "Elite is east of the island centre")
+		local edge = dist(elite.x, elite.z, forest.x, forest.z) - forest.r
+		assert(edge > 0 and edge < 10, `Elite stands just outside the forest edge ({edge})`)
+		for _, tree in L.ForestTrees do
+			assert(dist(elite.x, elite.z, tree[1], tree[2]) > 6, "Elite spawn is clear of trees")
+		end
+	end)
+
+	it("the Elite cannot notice players in the harbor, village, training ring or arena", function()
+		local elite = L.EliteSpawn
+		local ai = EnemyConfig.Archetypes.Elite.AI
+		local reach = ai.PatrolRadius + ai.DetectRange
+		for _, safe in { "Harbor", "Village", "TrainingRing", "BossArena" } do
+			local zone = L.Zones[safe]
+			local gap = dist(elite.x, elite.z, zone.x, zone.z) - zone.r
+			assert(reach < gap, `Elite can aggro into {safe} ({reach} >= {gap})`)
+		end
+	end)
+
 	it("keeps the arena reachable and its entrance facing the island", function()
 		local arena = L.Zones.BossArena
 		local hasPath = false

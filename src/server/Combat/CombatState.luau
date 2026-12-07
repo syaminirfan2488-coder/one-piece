@@ -51,6 +51,8 @@ export type State = {
 
 	damageMultiplier: number,
 	windupScale: number, -- >1 slows windups (NPC telegraphs); clients are told the real windup
+	recoveryScale: number, -- >1 lengthens recovery after each attack (NPC punish windows)
+	damageTakenMultiplier: number, -- <1 reduces incoming damage (player defense from level)
 	queuedAttack: { input: string, aim: Vector3? }?, -- one attack waiting out network jitter
 	poise: number?, -- NPC/boss hyper-armour; nil = none
 	maxPoise: number?,
@@ -101,6 +103,8 @@ function CombatState.Register(model: Model, player: Player?): State?
 
 		damageMultiplier = 1,
 		windupScale = 1,
+		recoveryScale = 1,
+		damageTakenMultiplier = 1,
 		queuedAttack = nil,
 		poise = nil,
 		maxPoise = nil,

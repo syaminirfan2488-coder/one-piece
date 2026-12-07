@@ -7,26 +7,11 @@
 
 local NPCConfig = {}
 
--- stylua: ignore start
-NPCConfig.Npcs = {
-	HarborMasterWren = {
-		DisplayName = "Harbor Master Wren",
-		Title = "Harbor Master",
-		SkinColor = Color3.fromRGB(198, 150, 112),
-		ShirtColor = Color3.fromRGB(40, 70, 110),
-		PantsColor = Color3.fromRGB(60, 52, 44),
-		PromptDistance = 10,
-		Ambient = {
-			"Mind the Deckhands west of the training ring. They bite.",
-			"The tide's been strange since the Iron Captain came.",
-			"Saltmere was a quiet harbor once. It will be again.",
-		},
-		AmbientAfterQuest = {
-			"Saltmere sleeps easier with you around, sailor.",
-			"That shell still humming? Listen to it.",
-		},
-	},
-}
--- stylua: ignore end
+-- Harbor Master Wren and the tutorial were removed: players spawn and can
+-- explore and fight at once. Add friendly NPCs here (id -> data) if needed:
+--   MyNpc = { DisplayName, Title, SkinColor, ShirtColor, PantsColor,
+--             PromptDistance, Ambient = { lines }, AmbientAfterQuest = { lines } }
+-- and a stand in IslandLayout.Npcs.
+NPCConfig.Npcs = {}
 
 return NPCConfig

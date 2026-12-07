@@ -13,7 +13,7 @@ Pirate Camp ---- Training Ring ----- Whispering Forest
                      |   \
                      |    Saltmere Village (55,75): 6 houses, well, 2 stalls
    [rock hill]       |   /
-               Harbor (0,125): Wren, hut, lanterns
+               Harbor (0,125): hut, lanterns
                      |
                 pier + spawn + wrecked ship  -> sea
                     S (+Z)
@@ -21,11 +21,11 @@ Pirate Camp ---- Training Ring ----- Whispering Forest
 
 | Zone | What is there |
 |---|---|
-| **Harbor** | Spawn on the pier, the wrecked ship you "arrived" on, crates, Harbor Master Wren and his hut, lanterns, sign |
+| **Harbor** | Spawn on the pier, the wrecked ship you "arrived" on, crates, the harbor master's (empty) hut, lanterns, sign |
 | **Village** | 6 houses around a cobbled plaza, a well and 2 market stalls, plus 4 lanterns |
 | **Training ring** | Unchanged from Stage 2: training, guard and sparring dummies, and torches |
-| **Pirate camp** | Palisade, tents and a campfire. 5 Deckhands, 1 Duelist and 1 Bosun Brute |
-| **Whispering Forest** | 34 trees on leafy ground with boulders. The treasure chest is tucked between the rocks |
+| **Pirate camp** | Palisade, tents and a campfire. One Pirate Veteran (the easy first opponent) |
+| **Whispering Forest** | 34 trees on leafy ground with boulders. One Elite Bosun guards its west edge (`IslandLayout.EliteSpawn`). The treasure chest is tucked between the rocks |
 | **Boss arena** | Unchanged from Stage 3. Pillar ring with the entrance facing south |
 
 Dirt paths (terrain) link every zone, and signposts mark each one.
@@ -50,17 +50,10 @@ To move something, edit the layout and run `scripts/verify.sh`. The layout tests
 | Cheap waypoint | One BillboardGui, refreshed 5 times a second |
 | Cheap treasure glimmer | A single 3-particle-per-second emitter on the chest |
 
-## Quest: *The First Voyage* (7 steps)
+## Quest: *The First Voyage* — REMOVED (Entry 11)
+The tutorial quest and Harbor Master Wren were removed on request: players spawn and can fight at once, and nothing gates progress. `QuestConfig.Quests` and `NPCConfig.Npcs` are empty; the quest and NPC engines (`QuestService`, `QuestLogic`, `NPCService`, `QuestController`) stay in place, idle, so a quest can be added later as pure data. The harbor hut and the forest chest remain as scenery (the chest has no Search prompt without a Discover quest). The quest tracker only appears if a quest is configured.
 
-| # | Kind | Objective | How it completes (server) | Reward |
-|---|---|---|---|---|
-| 1 | Talk | Talk to Harbor Master Wren | Use the prompt (E / gamepad X / tap). The server re-checks distance and applies a 1 s cooldown | Intro dialogue |
-| 2 | Train | Finish a full 4-hit combo on a Training Dummy | `HitResolved` reports a "Hit" with `M1_4` on a `TrainingDummy` | 60 EXP |
-| 3 | Defeat | Defeat 5 Deckhands | `RewardService.EnemyDefeated`, which means you dealt at least 5 % of the damage | (enemy rewards) |
-| 4 | Discover | Find the hidden treasure | Use the "Search" prompt on the chest (0.6 s hold). The server re-checks distance | 120 EXP, 150 coins |
-| 5 | Enter | Enter the Iron Captain's arena | A server zone check every 0.5 s | — |
-| 6 | DefeatBoss | Defeat the Iron Captain | The boss reward was granted to you, so you were a participant with at least a 5 % share | (boss rewards) |
-| 7 | Talk | Return to Wren | His prompt | 600 EXP, 500 coins, **Tidecaller unlocked** |
+The rules below still describe the engine:
 
 **How rewards are paid exactly once.**
 - The stage advances inside one `PlayerDataService:Update` mutation.

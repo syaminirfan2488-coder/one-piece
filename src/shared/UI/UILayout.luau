@@ -38,6 +38,9 @@ export type Layout = {
 	buttons: { [string]: Rect },
 	joystick: Joystick?,
 	centre: Rect,
+	-- Panels drawn with another base size than their own name, e.g.
+	-- BossBar = "BossBarCompact" on phones.
+	variants: { [string]: string },
 }
 
 local UILayout = {}
@@ -55,6 +58,19 @@ function UILayout.panelScale(width: number, height: number, touch: boolean): num
 	local range = if touch then UIConfig.TouchScale else UIConfig.DesktopScale
 	local fit = math.min(width / UIConfig.ReferenceWidth, height / UIConfig.ReferenceHeight)
 	return math.clamp(fit, range.Min, range.Max)
+end
+
+-- Boss HUD: the full composition when it fits at (nearly) full size, else the
+-- compact one. Keeps the base aspect ratio so the HUD scales uniformly.
+function UILayout.bossRect(available: number, s: number): (number, number, string)
+	local fullW, fullH = base("BossBar")
+	if available >= fullW * s * UIConfig.BossFullMinFit then
+		local w = math.min(fullW * s, available)
+		return w, fullH * w / fullW, "BossBar"
+	end
+	local compW, compH = base("BossBarCompact")
+	local w = math.min(compW * s, available)
+	return w, compH * w / compW, "BossBarCompact"
 end
 
 -- Touch button cluster -----------------------------------------------------
@@ -105,22 +121,22 @@ local function desktop(width: number, height: number, s: number, layout: Layout)
 	-- Centre column between the two top panels.
 	local side = m + math.max(ppW, qtW) * s + gap
 	local centreW = width - 2 * side
-	local bossW, bossH = base("BossBar")
-	local w = math.min(bossW * s, centreW)
+	local w, h, variant = UILayout.bossRect(centreW, s)
 	local topY = m
 	if w < UIConfig.MinBossBarWidth * s then
 		-- Too narrow: drop the centre column under the top row.
 		topY = m + math.max(ppH, qtH) * s + gap
 		side = m
 		centreW = width - 2 * m
-		w = math.min(bossW * s, centreW)
+		w, h, variant = UILayout.bossRect(centreW, s)
 	end
 	layout.centre = rect(side, topY, centreW, 0)
-	P.BossBar = rect((width - w) / 2, topY, w, bossH * s)
+	P.BossBar = rect((width - w) / 2, topY, w, h)
+	layout.variants.BossBar = variant
 
 	local toastW, toastH = base("Toasts")
 	local tw = math.min(toastW * s, centreW)
-	P.Toasts = rect((width - tw) / 2, topY + bossH * s + gap, tw, toastH * s)
+	P.Toasts = rect((width - tw) / 2, topY + h + gap, tw, toastH * s)
 
 	-- Bottom stack, centred.
 	local abW, abH = base("ActionBar")
@@ -177,9 +193,50 @@ local function touchLayout(width: number, height: number, s: number, layout: Lay
 	layout.centre = rect(left, m, right - left, height - 2 * m)
 	local cw = right - left
 
-	local bossW, bossH = base("BossBar")
-	local bw = math.min(bossW * s, cw)
-	P.BossBar = rect(left + (cw - bw) / 2, m, bw, bossH * s)
+	-- Boss HUD: the top strip between the left column and the combo counter
+	-- is wider than the centre column, so the HUD stays readable on phones.
+	-- Largest size first; each size is tried centred in the strip, then
+	-- pushed left (away from the buttons). It must clear every button.
+	local stripRight = P.Combo.x - gap
+	local stripW = stripRight - left
+	local function clears(r: Rect): boolean
+		for _, button in layout.buttons do
+			if UILayout.circleRectOverlap(button, r, gap) then
+				return false
+			end
+		end
+		return true
+	end
+	local function fit(name: string, maxScale: number, minScale: number): Rect?
+		local baseW, baseH = base(name)
+		-- Never taller than a share of the screen: dialogue and toasts stack under it.
+		local scale = math.min(maxScale, stripW / baseW, height * UIConfig.BossTouchMaxHeight / baseH)
+		while scale >= minScale - 1e-9 do
+			local w, h = baseW * scale, baseH * scale
+			for _, x in { left + (stripW - w) / 2, left } do
+				local r = rect(x, m, w, h)
+				if clears(r) then
+					return r
+				end
+			end
+			scale -= 0.02
+		end
+		return nil
+	end
+	local fullMin = math.max(UIConfig.BossFullMinScale, s * UIConfig.BossFullMinFit)
+	local boss, variant = fit("BossBar", s, fullMin), "BossBar"
+	if not boss then
+		variant = "BossBarCompact"
+		boss = fit(variant, math.max(s, UIConfig.BossTouchCompactScale), UIConfig.BossTouchMinScale)
+	end
+	if not boss then
+		-- Last resort: the centre column, as wide as it is.
+		local bw, bh
+		bw, bh, variant = UILayout.bossRect(cw, s)
+		boss = rect(left + (cw - bw) / 2, m, bw, bh)
+	end
+	P.BossBar = boss :: Rect
+	layout.variants.BossBar = variant
 	local dW, dH = base("Dialogue")
 	local dw = math.min(dW * s, cw)
 	P.Dialogue = rect(left + (cw - dw) / 2, P.BossBar.y + P.BossBar.h + gap, dw, dH * s)
@@ -226,6 +283,7 @@ function UILayout.compute(width: number, height: number, platform: string): Layo
 		buttons = {},
 		joystick = nil,
 		centre = rect(0, 0, width, height),
+		variants = {},
 	}
 	if touch then
 		touchLayout(width, height, s, layout)

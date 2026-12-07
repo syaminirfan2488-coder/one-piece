@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
+local PlayerConfig = require(ReplicatedStorage.Shared.Config.PlayerConfig)
 local Net = require(ReplicatedStorage.Shared.Utilities.Net)
 local Physics = require(ReplicatedStorage.Shared.Combat.Physics)
 local Signal = require(ReplicatedStorage.Shared.Utilities.Signal)
@@ -36,6 +37,7 @@ local Time = require(ReplicatedStorage.Shared.Utilities.Time)
 local AIUtil = require(script.Parent.Parent.AI.AIUtil)
 local BossLogic = require(script.Parent.Parent.AI.BossLogic)
 local CombatState = require(script.Parent.Parent.Combat.CombatState)
+local CharacterService = require(script.Parent.CharacterService)
 local CombatService = require(script.Parent.CombatService)
 local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
@@ -136,6 +138,26 @@ local function applyPhase(index: number)
 	enemy.state.humanoid.WalkSpeed = phase.WalkSpeed
 	CombatState.SetPoise(enemy.state, phase.Poise, phase.Poise)
 	enemy.model:SetAttribute("BossPhase", index)
+	-- Presentation only (boss HUD status icons and threat); gameplay reads the
+	-- values above, never these attributes.
+	enemy.model:SetAttribute("BossDamageMultiplier", phase.DamageMultiplier)
+	enemy.model:SetAttribute("BossSpeedScale", phase.WindupScale)
+	enemy.model:SetAttribute("BossThreat", BossConfig.Presentation.ThreatByPhase[index])
+end
+
+-- Static boss HUD data, copied onto the model so the client HUD is driven by
+-- the boss itself rather than by a hardcoded boss.
+local function applyPresentation(model: Model)
+	local presentation = BossConfig.Presentation
+	local thresholds = {}
+	for i = 1, #BossConfig.Phases - 1 do
+		table.insert(thresholds, tostring(BossConfig.Phases[i].HealthAbove))
+	end
+	model:SetAttribute("BossLevel", presentation.Level)
+	model:SetAttribute("BossType", presentation.Type)
+	model:SetAttribute("BossPortrait", presentation.Portrait)
+	model:SetAttribute("BossPhaseCount", #BossConfig.Phases)
+	model:SetAttribute("BossPhaseThresholds", table.concat(thresholds, ","))
 end
 
 -- Pattern steps (run inside a pattern coroutine) ------------------------------
@@ -412,6 +434,7 @@ local function spawnBoss()
 	encounter.emptySince = nil
 	cancelPattern()
 	if encounter.enemy then
+		applyPresentation(encounter.enemy.model)
 		applyPhase(1)
 		CombatState.SetInvulnerable(encounter.enemy.state, true)
 		local humanoid = encounter.enemy.state.humanoid
@@ -477,6 +500,8 @@ function BossService:_transition(nextPhase: number)
 	applyPhase(nextPhase)
 	for player in encounter.participants do
 		sendTo(player, Net.UIEvents.BossPhase, enemy.model, nextPhase, phaseData().Name, duration)
+		-- Breather: every fighter recovers some health while the boss roars.
+		CharacterService:Heal(player, PlayerConfig.Healing.OnBossPhase)
 	end
 	-- Harmless shockwave for readability: the roar, not a hit.
 	Net.VFX:FireAllClients(Net.VFXEvents.Shockwave, enemy.state.root.Position, 18, "Roar")

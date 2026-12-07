@@ -32,6 +32,12 @@ local fakeServices = {
 			return false
 		end,
 	},
+	-- ModelUtil requires it at load time; tag lookups are never made in tests.
+	CollectionService = {
+		HasTag = function()
+			return false
+		end,
+	},
 }
 game = {
 	GetService = function(_, name)

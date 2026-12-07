@@ -352,3 +352,137 @@ A Luau type check (`luau-lsp`) could not be run: the environment refused to exec
 - Joystick coordinate spaces on notched phones are unverified.
 
 **9. Next task.** Run AUDIT.md §4 in Studio and on a phone, then fix what it finds before new content.
+
+---
+
+## Entry 8 — Cinematic boss HUD
+
+**1. Objective.** Replace the boss bar with a cinematic, modular boss encounter HUD: portrait, level, type, name, title, status icons, an ornamental HP bar, phase indicator and threat. It must work on PC and mobile, and gameplay must stay untouched.
+
+**2. Files created.**
+- `src/client/UI/BossHUD/{init,Kit,Portrait,HealthBar,PhaseIndicator,StatusIcons}.luau`
+- `src/shared/Config/BossHUDConfig.luau`, `src/shared/UI/BossHUDModel.luau`
+- `tests/BossHUD.spec.luau`
+- `tools/ui-preview/{bosshud.luau,bosshud_render.js,bosshud.sh}`
+- `docs/BOSS_HUD.md`, `docs/bosshud-preview.png`
+
+**3. Files modified.**
+- `UIController`: boss bar replaced by BossHUD; layouts can now pick variants. API: `ShowBoss`, `SetBossPhase`, new `BossDefeated`, `HideBoss`.
+- `EncounterController`: passes phase count and an animate flag, plays the defeat animation, and no longer hardcodes the boss name in its messages.
+- `BossService`: presentation attributes only.
+- `BossConfig.Presentation`.
+- `UIConfig`: boss HUD sizes and phone limits.
+- `UILayout`: variant choice; on phones the HUD goes in the top strip and is fitted around the buttons.
+- `tools/lint/roblox_lite.yml`: adds `Font`.
+- Docs: `UI.md`, `TEST_PLAN.md`.
+
+**4. Technical implementation.** See `docs/BOSS_HUD.md`.
+
+**6. Tests executed (cloud, no Studio).**
+- `scripts/verify.sh`: StyLua ✅, Selene (offline std) ✅, Rojo build ✅, unit tests ✅ **171/171**.
+- `tools/ui-preview/bosshud.sh`: the real HUD modules ran on a mock engine through 5 fight states plus hide and missing-Humanoid checks, with no errors. Preview image produced.
+
+**7. Not yet verified.** See BOSS_HUD.md, "Testing status", and TEST_PLAN H.1–H.9. **No Studio runtime test and no device test have been executed.**
+
+**8. Remaining problems.**
+- Status icons use text glyphs until icon assets are uploaded.
+- Portrait framing of the ViewportFrame camera is untuned.
+- Tooltips only align correctly while the HUD is unrotated.
+
+**9. Next task.** Run TEST_PLAN H.1–H.9 in Studio and on a phone, then tune portrait framing and fonts.
+
+## Entry 9 — Balancing and beatability update
+
+**1. Objective.** The game was too hard to finish. Make it genuinely beatable with exactly three opponents: the WEST Veteran (easy), the EAST Elite (medium) and the NORTH Iron Captain (hard but beatable). Make progression matter, and keep combat fair. Do this without fake difficulty settings, client-trusted damage or an invincible player.
+
+**2. Diagnosis.** See `docs/BALANCE.md` §1. In short:
+- The player did not scale with level.
+- There was no real healing.
+- The boss had 2400 HP, heavy hits, escalating multipliers and short recoveries.
+- A 7-enemy camp with long aggro range sat at the start.
+- Enemies aggroed through walls.
+- The Duelist parried 35 % of swings.
+- Enemies had no punish windows.
+
+**3. Changes.** All numbers are in `docs/BALANCE.md` §3, and code changes in §4.
+- **Player.** 150 base HP, +15 HP / +8 % damage / +3 % defense per level. Stronger attacks. More forgiving dodge and parry. Server-side healing: regen, kill heal, parry heal, phase heal, level-up heal.
+- **Enemies.** One Veteran in the west and one Elite at the east forest edge. They have line-of-sight aggro and recovery scaling.
+- **Boss.** 1400 HP and lower damage. Long recoveries and gentle phase multipliers; phases add patterns.
+- **Quest.** Now 8 steps: Veteran, then Elite.
+
+**4. Tests executed (cloud, no Studio).** `scripts/verify.sh`: StyLua ✅, Selene (offline std) ✅, Rojo build ✅, unit tests ✅ **186/186**. New: `tests/Balance.spec.luau`. Updated: EnemyConfig, IslandLayout, Quest and Config specs.
+
+**5. Not yet verified.** Win rates and feel, which need Studio playtests (`TEST_PLAN.md` §2e, B.1–B.14). **No Studio runtime test has been executed.**
+
+**6. Remaining problems.** Abilities, crits and a coin shop do not exist yet, so they were not tuned (BALANCE.md §6). Old mid-quest saves shift one step.
+
+**7. Next task.** Playtest B.1–B.14 with 3–5 fresh testers. Record win rates and tune with BALANCE.md §7.
+
+## Entry 10 — NPC AI and combat damage repair
+
+**1. Objective.** The three opponents did not react, chase or land attacks, and combat felt non-functional. Fix the underlying causes without rebuilding systems, keeping the map, UI and opponent locations.
+
+**2. Root causes found (code inspection; no Studio access here).**
+1. **`AIUtil.flatDistance` returned 0 or 1.** It computed `ModelUtil.flat(a - b).Magnitude`, but `flat()` returns a normalised direction. As a result:
+   - Every enemy believed the player was always inside attack range. It never chased, and swung at the air from wherever it stood.
+   - The leash and "back home" checks always passed.
+   - `BossService.inArena` treated every player anywhere on the island as inside the arena. The boss fight started at spawn, the boss never walked to anyone, and ranged patterns were never chosen.
+2. **Enemies ignored attacks.** A player who hit an enemy that had not detected them (e.g. from behind cover) was never targeted.
+3. **No target loss or reacquire rule** beyond the leash. There was also no death reaction on the client.
+
+**3. Changes.**
+- `ModelUtil.flatDistance` (new) and `AIUtil.flatDistance` fixed.
+- `server/AI/MeleeLogic.luau` (new, pure): the detection, drop and engage decisions.
+- `EnemyBrain` rewritten around MeleeLogic:
+  - modes Idle / Engage / Return, with per-tick actions Chase / Attack / Recover / Reassess / Wait / Dodge / Blocking / Stunned in the `AIState` attribute;
+  - it aggros on whoever hits or threatens it;
+  - it loses a target hidden and out of range after 4 s;
+  - it reacquires on the way home.
+- `CombatConfig.Debug.LogHits` and `EnemyConfig.Debug.LogAI` diagnostics.
+- A client Death pose for enemies.
+- `tests/MeleeLogic.spec.luau` (new); the test prelude stubs CollectionService.
+
+**4. Damage pipeline.** Re-read end to end: client input → `CombatRemote` → rate limit → `CombatService.RequestAttack` (server CanAct and cooldowns) → `AttackResolver` → `ExecuteAttack` (server windup, then `Hitbox.QueryBox` from the server's copy of the attacker) → `ApplyHit` (PvP / NPC rules) → `DefenseResolver` → `dealDamage` (`Humanoid:TakeDamage`, attribution per player) → `HitResolved` / VFX → client hit reaction, damage numbers and boss HUD (`HealthChanged`). No defect was found in this chain by inspection, and damage is computed only on the server. The new logs show exactly where a hit stops if Studio testing disagrees.
+
+**5. Tests executed (cloud, no Studio).** `scripts/verify.sh`: StyLua ✅, Selene ✅, Rojo build ✅, unit tests ✅ **196/196** (10 new: distance regression, detection, target drop, engage decisions, a full idle→chase→attack→recover→reassess→attack loop, enemy reach).
+
+**6. Not verified.** Everything that needs the engine: pathing, raycast line of sight on the real map, hit registration and the HUD. **No Studio runtime test has been executed.** Follow `TEST_PLAN.md` §2f (C.1–C.14).
+
+
+## Entry 11 — Tutorial removed; opponents and damage verified end to end (v0.7.0)
+
+**1. Objective.** Remove Harbor Master Wren and the whole tutorial, so a player can spawn and fight immediately. Make sure the three opponents (WEST Veteran, EAST Elite, NORTH Iron Captain) detect, chase and damage the player, that the player's hits lower their real HP, and that all three can be beaten. The user reported they "do absolutely nothing" and that HP does not decrease.
+
+**2. Tutorial removal.**
+- `NPCConfig.Npcs = {}`: no Wren, no NPC.
+- `QuestConfig.Quests = {}`: no First Voyage quest, no forced sequence, no progression gate.
+- `IslandLayout`: no Wren stand and no `HarborMasterWren` quest point; the hut stays as scenery.
+- `AbilityConfig.UnlockedBy = nil`.
+- The quest tracker is hidden until a quest exists, and has no default "practise on the dummies" text.
+- The quest and NPC engines remain, idle, for future content.
+- Tests were rewritten to use a fixture quest. A "Tutorial removed" suite checks there is no Wren and no auto-start quest.
+
+**3. Diagnosis.** There is no Studio access here, so a **headless simulation** was built, `tools/server-sim`. It runs the unmodified `src/` server and client scripts on a fake engine. In strict mode every property, method, event and enum the scripts use is also checked against Roblox's published API dump. Findings:
+- With the Entry 10 distance fix in place, the server logic works end to end. Boot, spawning, detection, chase, enemy attacks landing on the player, player attacks lowering enemy HP, deaths, rewards, boss intro, phases, victory and boss HUD numbers all behave correctly in the sim. No API misuse was found in any exercised path.
+- The **client** boots, a click sends `M1`, Q sends `Dodge`, F sends block, and the boss HUD follows the boss Humanoid's real health.
+- The sim therefore could not reproduce "do nothing" / "HP does not decrease" with this code. Remaining likely causes in Studio:
+  - an older build: the flatDistance bug produced exactly these symptoms;
+  - a failure specific to the place. Before this entry, one service failing at boot disabled *everything*, and an enemy whose setup failed after it was placed stood in the world with no brain and no combat state: visible, ignoring players, and immune to damage.
+
+**4. Changes (hardening for those cases, plus two real gaps the sim found).**
+- `Bootstrap.server` / `Bootstrap.client`: a failing service or controller is reported in red (`... FAILED - this system is disabled`) and the **others keep running**. `ReplicatedStorage.BootErrors` counts the failures. Before, a single failure aborted the whole boot.
+- `EnemyService.Spawn`: the setup after the rig is built runs protected. On failure the model is removed and Output says why (`... failed to spawn and was removed: ...`), so no inert enemy is ever left standing. Opponents now spawn in order, and Output lists them: `[EnemyService] opponents ready: ...`.
+- `MeleeLogic.HearRange = 12`: a player this close is noticed even without line of sight. A terrain bump or crate edge between two eye lines can no longer leave an enemy ignoring someone next to it.
+- `CombatConfig.HitboxBehindReach = 1.5` / `Hitbox.MeleeBox`: every melee box also reaches 1.5 studs behind the attacker's centre. Found by the sim: a lunge could carry an enemy *through* a player who stood still, and every following swing missed because the box only extended forwards. In Studio, collisions make this rarer, but point-blank targets are now always hit.
+- `GameConfig.Version` 0.7.0: Output's `[Bootstrap]` line shows which build is running.
+
+**5. Tests executed (cloud, NOT Roblox Studio).**
+- `scripts/verify.sh`: StyLua ✅, Selene ✅, Rojo build ✅, unit tests ✅ **198/198**, server simulation ✅.
+- `tools/server-sim/run.sh` with the API dump (strict): **server 23/23, client 14/14**. Results in the sim:
+  - The bot walks from the pier. The Veteran (moves ~20 studs to it) and the Elite detect it, chase it and damage it. The bot kills the Veteran in ~12 s and the Elite in ~32–39 s with no deaths, using only M1, plus dodges against the Elite.
+  - In the arena, BossStart is sent and the boss walks to the bot. Phases 2 and 3 are announced.
+  - The bot is killed on purpose at 75 % boss HP. The boss resets when the arena empties; the bot respawns, walks back and wins, and `BossEnd "Defeated"` is sent.
+  - The naive bot needed several attempts after the reset (Slam and Cleave did most damage), so the boss is hard but beatable even without blocking.
+- No Studio runtime test has been executed.
+
+**6. Not verified.** Everything the fake engine cannot model: real physics, collisions and terrain shape, replication and network ownership, animation playback, rendering, and feel. Follow `TEST_PLAN.md` §2g (tests A–G) in Studio.

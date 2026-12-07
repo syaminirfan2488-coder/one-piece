@@ -27,6 +27,28 @@ local function debugDraw(cframe: CFrame, size: Vector3)
 	task.delay(0.15, part.Destroy, part)
 end
 
+-- Box in front of an attacker: `size` centred `offset` studs ahead of `origin`
+-- along `direction`, stretched back to at least `behind` studs behind the
+-- origin (so point-blank targets are never missed). Returns CFrame and size.
+-- Pure part: centre distance ahead of the origin and total depth.
+function Hitbox.meleeSpan(offset: number, depth: number, behind: number): (number, number)
+	local front = offset + depth / 2
+	local back = math.min(offset - depth / 2, -behind)
+	return (front + back) / 2, front - back
+end
+
+function Hitbox.MeleeBox(
+	origin: Vector3,
+	direction: Vector3,
+	offset: number,
+	size: Vector3,
+	behind: number
+): (CFrame, Vector3)
+	local centre, depth = Hitbox.meleeSpan(offset, size.Z, behind)
+	return CFrame.lookAt(origin, origin + direction) * CFrame.new(0, 0, -centre),
+		Vector3.new(size.X, size.Y, depth)
+end
+
 function Hitbox.QueryBox(cframe: CFrame, size: Vector3, exclude: { Instance }): { Model }
 	if CombatConfig.Debug.ShowHitboxes then
 		debugDraw(cframe, size)

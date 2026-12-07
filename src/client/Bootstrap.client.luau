@@ -2,7 +2,8 @@
 	Client Bootstrap
 	Waits for the server to finish booting (ReplicatedStorage.ServerReady),
 	then loads controllers in dependency order, runs Init on all, then Start
-	on all. Errors always name the controller that failed.
+	on all. Errors always name the controller that failed; a failed
+	controller is skipped and the rest keep working.
 
 	To add a controller: create Controllers/<Name>.luau with optional
 	Init/Start and insert its name into ORDER after everything it requires.
@@ -40,17 +41,25 @@ if not ReplicatedStorage:GetAttribute("ServerReady") then
 	end
 end
 
+-- A failing controller is reported in red and skipped; the others still run,
+-- so e.g. a broken visual effect can never take combat input down with it.
+local failed: { [string]: boolean } = {}
 local function run(name: string, phase: string, fn: () -> ())
 	local ok, err = xpcall(fn, debug.traceback)
 	if not ok then
-		error(`[Bootstrap] {name}:{phase} failed - client boot aborted\n{err}`, 0)
+		failed[name] = true
+		task.spawn(error, `[Bootstrap] {name}:{phase} FAILED - this controller is disabled\n{err}`, 0)
 	end
 end
 
 local loaded = {}
 for _, name in ORDER do
 	local module = Controllers:FindFirstChild(name)
-	assert(module and module:IsA("ModuleScript"), `[Bootstrap] missing controller {name}`)
+	if not (module and module:IsA("ModuleScript")) then
+		failed[name] = true
+		task.spawn(error, `[Bootstrap] missing controller {name}`, 0)
+		continue
+	end
 	run(name, "require", function()
 		loaded[name] = require(module)
 	end)
@@ -58,7 +67,7 @@ end
 
 for _, name in ORDER do
 	local controller = loaded[name]
-	if controller.Init then
+	if controller and not failed[name] and controller.Init then
 		run(name, "Init", function()
 			controller:Init()
 		end)
@@ -67,12 +76,9 @@ end
 
 for _, name in ORDER do
 	local controller = loaded[name]
-	if controller.Start then
-		task.spawn(function()
-			local ok, err = xpcall(controller.Start, debug.traceback, controller)
-			if not ok then
-				warn(`[Bootstrap] {name}:Start failed\n{err}`)
-			end
+	if controller and not failed[name] and controller.Start then
+		task.spawn(run, name, "Start", function()
+			controller:Start()
 		end)
 	end
 end

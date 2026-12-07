@@ -115,23 +115,15 @@ describe("AbilityConfig", function()
 		end
 	end)
 
-	it("unlocking quest exists", function()
-		if not QuestConfig.Quests[AbilityConfig.UnlockedBy] then
-			error("unknown quest " .. AbilityConfig.UnlockedBy)
+	it("unlocking quest exists if one is configured", function()
+		local questId = AbilityConfig.UnlockedBy
+		if questId ~= nil and not QuestConfig.Quests[questId] then
+			error("unknown quest " .. questId)
 		end
 	end)
 end)
 
 describe("QuestConfig", function()
-	it("FirstVoyage follows the designed 7-step flow", function()
-		local quest = QuestConfig.Quests.FirstVoyage
-		local kinds = {}
-		for _, stage in quest.Stages do
-			table.insert(kinds, stage.Kind)
-		end
-		expectEqual(table.concat(kinds, ","), "Talk,Train,Defeat,Discover,Enter,DefeatBoss,Talk", "stages")
-	end)
-
 	it("stages carry the data their kind needs", function()
 		local needs = {
 			Talk = "NpcId",
@@ -153,12 +145,18 @@ describe("QuestConfig", function()
 		end
 	end)
 
-	it("rewards are positive and unlock a real power", function()
-		local rewards = QuestConfig.Quests.FirstVoyage.Rewards
-		if rewards.Exp <= 0 or rewards.Coins <= 0 then
-			error("non-positive reward")
+	it("quest rewards are positive and unlock a real power", function()
+		for questId, quest in QuestConfig.Quests do
+			local rewards = quest.Rewards
+			if rewards then
+				if rewards.Exp <= 0 or rewards.Coins <= 0 then
+					error(questId .. ": non-positive reward")
+				end
+				if rewards.UnlockPower then
+					expectEqual(rewards.UnlockPower, AbilityConfig.PowerId, "power")
+				end
+			end
 		end
-		expectEqual(rewards.UnlockPower, AbilityConfig.PowerId, "power")
 	end)
 end)
 

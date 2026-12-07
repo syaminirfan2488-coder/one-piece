@@ -51,18 +51,38 @@ Every enemy windup is slowed with `WindupScale` so it lasts at least `EnemyConfi
 
 ## Enemies
 
-| | Deckhand | Duelist | Bosun Brute |
-|---|---|---|---|
-| Role | basic pirate soldier | advanced sword fighter | elite |
-| HP | 80 | 160 | 400 (scale 1.35) |
-| Patterns | M1×3, M1×2 | M1×4, M1→Heavy, Heavy | Heavy, M1×2, M1×2→Heavy |
-| Defence | blocks 15 % of player swings | 35 % **timed perfect block**, 20 % block, back-steps after 2 hits in 2 s | Poise 60: ignores hit-stun until 60 damage lands, then 1.8 s stagger |
-| Rewards | 35 EXP, 12 coins | 70 EXP, 25 coins | 150 EXP, 60 coins |
+The island has **exactly three opponents** (plus the training dummies). Full numbers and the reasoning are in `docs/BALANCE.md`.
 
-**Melee brain states:**
+| | Pirate Veteran | Elite Bosun | The Iron Captain |
+|---|---|---|---|
+| Where | WEST: pirate camp | EAST: west edge of the forest | NORTH: boss arena |
+| Difficulty | easy (first fight) | medium | hard (3 phases) |
+| HP | 170 (scale 1.1) | 420 (scale 1.3) | 1400 (scale 1.9) |
+| Damage × | 0.8 | 1.0 | 1.0 / 1.1 / 1.2 by phase |
+| Windup × / Recovery × | 3.0 / 3.0 | 2.2 / 2.0 | per attack (see below) |
+| Patterns | M1, M1×2, M1×3, Heavy; pause 2.2–3.2 s | M1×3, M1→Heavy, Heavy, M1×2; pause 1.4–2.2 s | see the phase table |
+| Defence | blocks 8 % of swings | Poise 40 (then 2 s stagger), blocks 15 %, perfect-blocks 12 %, back-steps after 3 hits | Poise 70 / 90 / 110 |
+| Detect / leash | 26 / 50 studs, needs line of sight | 28 / 55 studs, needs line of sight | arena participants only |
+| Rewards | 150 EXP, 50 coins, heals the killer 35 % | 450 EXP, 150 coins, heals the killer 35 % | 600 EXP, 400 coins (+300/200 first clear) |
+
+**Melee brain** (`server/AI/EnemyBrain.luau`, decisions in the pure, unit-tested `server/AI/MeleeLogic.luau`):
+
+```
+Idle ──visible player within DetectRange & leash──▶ Engage
+Engage, each tick:  Chase (out of AttackRange) → Attack (one pattern input)
+                    → Recover (busy: punish window) → Reassess (pattern pause)
+                    → Attack ...   plus Wait / Dodge / Blocking / Stunned
+Engage ──target dead, past leash, or hidden AND out of range for 4 s──▶ Return
+Return ──home──▶ Idle (full heal, damage attribution cleared)
+```
+Hitting an enemy always makes it target you (if it has no living target), even without line of sight. The live action is in the model's `AIState` attribute. Debug logging: `EnemyConfig.Debug.LogAI`, `CombatConfig.Debug.LogHits`.
+
+**Original melee brain states (still accurate):**
 - **Idle:** stands still, or patrols around home.
 - **Engage:** chases, then runs patterns with pauses between them.
-- **Wait:** at most 2 enemies attack one player. The rest circle at range until a slot frees.
+- **Wait:** at most `MaxAttackers` enemies attack one player (1 for both opponents). The rest circle at range until a slot frees.
+- **Line of sight:** an idle enemy only notices a player it can see (`AIUtil.hasLineOfSight`: a raycast from eye height that ignores non-collidable parts and other combatants). It never aggros through walls, tents or rocks.
+- **Recovery:** `RecoveryScale` multiplies the recovery after each enemy attack, so every pattern ends with a punish window.
 - **Return:** if the target leaves `LeashRange`, the enemy walks home. There it heals fully and forgets all damage attribution, so a leash can't be used to farm rewards.
 
 Stunned enemies stop moving. Every action is a `CombatService` request, so an enemy hit during its windup is interrupted, exactly like a player.
@@ -75,15 +95,17 @@ Stunned enemies stop moving. Every action is a `CombatService` request, so an en
 
 ## The Iron Captain
 
-Scale 1.9, 2400 HP, IronCleaver.
+Scale 1.9, 1400 HP, IronCleaver.
 - Spawns at the north end of the arena.
 - Invulnerable while dormant and during its intro and phase changes.
 
-| Phase | Health | Windup × | Poise | Patterns |
-|---|---|---|---|---|
-| I | > 66 % | 1.0 | 90 | Cleave Combo (3 swings, last knocks down) · Slam (circle r14) · Charge (lane 8 wide) |
-| II | 66–33 % | 0.85 | 120 | Cleave Combo · Double Slam (second ring ×1.35) · Charge → Slam |
-| III | < 33 % | 0.8 | 150 | + **Anchorfall**: 3 impacts, one at each player's position, 0.45 s apart (15 s cooldown) |
+| Phase | Health | Windup × | Damage × | Poise | Pause | Patterns |
+|---|---|---|---|---|---|---|
+| I | > 66 % | 1.0 | 1.0 | 70 | 1.8–2.6 s | Cleave Combo (3 swings, last knocks down) · Slam (circle r14) · Charge (lane 8 wide) |
+| II | 66–33 % | 0.9 | 1.1 | 90 | 1.4–2.0 s | Cleave Combo · Slam · Double Slam (second ring ×1.35) · Charge → Slam |
+| III | < 33 % | 0.85 | 1.2 | 110 | 1.1–1.6 s | Cleave Combo · Double Slam · Charge → Slam · **Anchorfall**: 3 impacts at each player's position, 0.45 s apart (18 s cooldown) |
+
+Damage: Cleave 10 / 10 / 16, Slam 18, Charge 15, Anchorfall 18. Recovery after them: 0.45 / 0.45 / 1.1, 1.2, 1.4, 1.5 (+0.4) s, so every combo ender and special leaves time for a full player combo. Later phases get harder through new patterns and shorter pauses, not big multipliers. Each phase change heals every participant 20 %.
 
 - **Pattern choice.** Patterns are picked by weight among those whose distance band fits the target and whose cooldown is ready (`BossLogic.choosePattern`). Pauses between patterns shrink each phase.
 - **Stagger.** When poise breaks, the boss is staggered for 2.5 s. The current pattern is cancelled and its markers vanish.

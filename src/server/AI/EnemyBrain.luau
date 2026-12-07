@@ -2,18 +2,21 @@
 	EnemyBrain ("Melee")
 	Generic pirate AI, configured entirely by EnemyConfig.Archetypes[x].AI.
 
-	States
-	  Idle     stand or patrol around home (PatrolRadius)
-	  Chase    run at the target while it is inside the leash
-	  Engage   in range: run attack patterns, pause, re-position
-	  Wait     in range but the player already has MaxAttackers on them:
-	           circle at a distance until a slot frees up
-	  Return   target lost or leash broken: walk home, heal, forget damage
+	Modes (the decisions themselves live in the pure, tested MeleeLogic):
+	  Idle     stand or patrol around home (PatrolRadius); look for a visible
+	           player inside DetectRange (line of sight required)
+	  Engage   has a target. Each tick MeleeLogic.decideEngage picks one of
+	           Chase / Attack / Recover / Reassess / Wait / Dodge / Blocking /
+	           Stunned (shown in the model's AIState attribute)
+	  Return   target dead, past the leash, or out of sight and range for
+	           MeleeLogic.LoseSightTime: walk home, heal, forget damage.
+	           A visible player inside the leash is re-acquired on the way.
 
 	Reactions (from EnemyService):
 	  OnThreat  a player started a swing nearby -> maybe block, or time a
 	            perfect block (ReactiveBlockChance) on the real windup
-	  OnDamaged count clean hits; DodgeAfterHits -> back-step when free
+	  OnDamaged always targets whoever hit it (if it has no live target);
+	            counts clean hits; DodgeAfterHits -> back-step when free
 
 	Every action goes through CombatService (RequestAttack / SetBlock /
 	RequestDodge) so enemies follow exactly the player rules: they can be
@@ -23,16 +26,17 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.CombatConfig)
+local EnemyConfig = require(ReplicatedStorage.Shared.Config.EnemyConfig)
 local Time = require(ReplicatedStorage.Shared.Utilities.Time)
 
 local CombatState = require(script.Parent.Parent.Combat.CombatState)
 local CombatService = require(script.Parent.Parent.Services.CombatService)
 local AIUtil = require(script.Parent.AIUtil)
+local MeleeLogic = require(script.Parent.MeleeLogic)
 
 local EnemyBrain = {}
 
 local HIT_MEMORY = 2 -- seconds DodgeAfterHits counts over
-local RETURN_DONE = 3 -- studs from home that count as "home"
 
 local random = Random.new()
 
@@ -40,17 +44,30 @@ local function randomBetween(range: { number }): number
 	return random:NextNumber(range[1], range[2])
 end
 
-local function setState(enemy, name: string)
+local function debugLog(enemy, message: string)
+	if EnemyConfig.Debug.LogAI then
+		print(`[AI] {enemy.model.Name}: {message}`)
+	end
+end
+
+-- mode: Idle | Engage | Return (what the brain is doing overall).
+-- action: the MeleeLogic action inside Engage (Chase, Attack, Recover, ...).
+-- The attribute AIState shows the action (or the mode) in Studio's Properties.
+local function setState(enemy, mode: string, action: string?)
 	local memory = enemy.memory
-	if memory.mode == name then
-		return
+	if memory.mode ~= mode then
+		if memory.mode == "Engage" and memory.target then
+			AIUtil.disengage(enemy.model, memory.target.model)
+		end
+		memory.mode = mode
+		memory.pattern = nil
+		debugLog(enemy, `mode {mode}`)
 	end
-	if memory.mode == "Engage" and memory.target then
-		AIUtil.disengage(enemy.model, memory.target.model)
+	local label = action or mode
+	if memory.label ~= label then
+		memory.label = label
+		enemy.model:SetAttribute("AIState", label)
 	end
-	memory.mode = name
-	memory.pattern = nil
-	enemy.model:SetAttribute("AIState", name) -- visible in Studio's Properties for debugging
 end
 
 local function dropTarget(enemy)
@@ -58,21 +75,49 @@ local function dropTarget(enemy)
 	enemy.memory.target = nil
 end
 
-local function withinLeash(enemy, position: Vector3): boolean
-	return AIUtil.flatDistance(position, enemy.home.Position) <= enemy.config.AI.LeashRange
+local function distanceFromHome(enemy, position: Vector3): number
+	return AIUtil.flatDistance(position, enemy.home.Position)
+end
+
+-- Takes `candidate` as the current target (detection, or being attacked).
+local function acquire(enemy, candidate, reason: string)
+	local memory = enemy.memory
+	if memory.target == candidate then
+		memory.lastSeenAt = Time.now()
+		return
+	end
+	if memory.target then
+		AIUtil.disengage(enemy.model, memory.target.model)
+	end
+	memory.target = candidate
+	memory.lastSeenAt = Time.now()
+	memory.pattern = nil
+	debugLog(enemy, `target {candidate.model.Name} ({reason})`)
 end
 
 local function findTarget(enemy)
 	local ai = enemy.config.AI
-	return AIUtil.nearestPlayer(enemy.state.root.Position, ai.DetectRange, function(candidate)
-		return withinLeash(enemy, candidate.root.Position)
+	local position = enemy.state.root.Position
+	return AIUtil.nearestPlayer(position, ai.DetectRange + 1, function(candidate)
+		local candidatePosition = candidate.root.Position
+		return MeleeLogic.canAcquire(
+			AIUtil.flatDistance(position, candidatePosition),
+			distanceFromHome(enemy, candidatePosition),
+			AIUtil.hasLineOfSight(enemy.state, candidate),
+			ai
+		)
 	end)
 end
 
 local function tickIdle(enemy)
 	local state, memory, ai = enemy.state, enemy.memory, enemy.config.AI
 	if ai.PatrolRadius <= 0 then
-		AIUtil.stop(state)
+		-- Guards stand still at home, facing their spawn direction.
+		if distanceFromHome(enemy, state.root.Position) > MeleeLogic.ReturnDoneDistance then
+			AIUtil.moveTo(state, enemy.home.Position, ai.PatrolSpeed)
+		else
+			AIUtil.stop(state)
+		end
 		return
 	end
 	local now = Time.now()
@@ -88,16 +133,18 @@ end
 local function tickReturn(enemy)
 	local state = enemy.state
 	local home = enemy.home.Position
-	AIUtil.moveTo(state, home, enemy.config.AI.ChaseSpeed)
-	if AIUtil.flatDistance(state.root.Position, home) <= RETURN_DONE then
+	if MeleeLogic.isHome(distanceFromHome(enemy, state.root.Position)) then
 		-- Reset: full heal, forget who hurt it (no reward farming via leash).
 		state.humanoid.Health = state.humanoid.MaxHealth
 		table.clear(state.damageBy)
 		if state.maxPoise then
 			CombatState.SetPoise(state, state.maxPoise)
 		end
+		AIUtil.stop(state)
 		setState(enemy, "Idle")
+		return
 	end
+	AIUtil.moveTo(state, home, enemy.config.AI.ChaseSpeed)
 end
 
 local function tickEngage(enemy, target)
@@ -105,57 +152,58 @@ local function tickEngage(enemy, target)
 	local now = Time.now()
 	local position, targetPosition = state.root.Position, target.root.Position
 	local distance = AIUtil.flatDistance(position, targetPosition)
+	local canAct, why = CombatState.CanAct(state)
 
-	if not AIUtil.engage(enemy.model, target.model, ai.MaxAttackers) then
-		-- Wait for a slot: hold a ring around the player, facing them.
+	local action = MeleeLogic.decideEngage({
+		now = now,
+		distance = distance,
+		hasSlot = AIUtil.engage(enemy.model, target.model, ai.MaxAttackers),
+		canAct = canAct,
+		stunned = why == "stunned" or why == "knocked down",
+		blocking = state.blocking,
+		patternActive = memory.pattern ~= nil,
+		pendingDodge = memory.pendingDodge == true,
+		nextPatternAt = memory.nextPatternAt or 0,
+	}, ai)
+	setState(enemy, "Engage", action)
+
+	if action == "Stunned" or action == "Blocking" or action == "Recover" then
+		AIUtil.stop(state) -- stand still: stunned, guarding, or the punish window after a swing
+	elseif action == "Wait" then
+		-- Another enemy has this player: hold a ring around them, facing them.
 		local away = AIUtil.directionTo(targetPosition, position)
 		local side = Vector3.new(-away.Z, 0, away.X) * (if enemy.model:GetAttribute("Side") then 1 else -1)
 		AIUtil.moveTo(state, targetPosition + away * (ai.AttackRange + 6) + side * 3, ai.PatrolSpeed + 2)
 		AIUtil.face(state, targetPosition)
-		enemy.model:SetAttribute("AIState", "Wait")
-		return
-	end
-	enemy.model:SetAttribute("AIState", "Engage")
-
-	if distance > ai.AttackRange and not memory.pattern then
+	elseif action == "Chase" then
+		memory.pattern = nil
 		AIUtil.moveTo(state, targetPosition, ai.ChaseSpeed)
-		return
-	end
-	AIUtil.stop(state)
-	if not CombatState.CanAct(state) or state.blocking then
-		return
-	end
-	AIUtil.face(state, targetPosition)
-
-	-- Back-step after taking several hits (Duelist).
-	if memory.pendingDodge then
+	elseif action == "Dodge" then
 		memory.pendingDodge = false
+		AIUtil.face(state, targetPosition)
 		CombatService:RequestDodge(state, AIUtil.directionTo(targetPosition, position))
 		memory.nextPatternAt = now + randomBetween(ai.PatternPause) * 0.5
-		return
-	end
-
-	if not memory.pattern then
-		if now < (memory.nextPatternAt or 0) then
-			return
+	elseif action == "Reassess" then
+		AIUtil.stop(state)
+		AIUtil.face(state, targetPosition)
+	elseif action == "Attack" then
+		AIUtil.stop(state)
+		AIUtil.face(state, targetPosition)
+		if not memory.pattern then
+			memory.pattern = ai.Patterns[random:NextInteger(1, #ai.Patterns)]
+			memory.step = 1
 		end
-		memory.pattern = ai.Patterns[random:NextInteger(1, #ai.Patterns)]
-		memory.step = 1
-	end
-	local input = memory.pattern[memory.step]
-	if distance > ai.AttackRange + 2 then
-		memory.pattern = nil -- target slipped away mid-pattern: chase again
-		return
-	end
-	if CombatService:RequestAttack(state, input, AIUtil.directionTo(position, targetPosition)) then
-		memory.step += 1
-		if memory.step > #memory.pattern then
-			memory.pattern = nil
-			memory.nextPatternAt = now + randomBetween(ai.PatternPause)
+		local input = memory.pattern[memory.step]
+		if CombatService:RequestAttack(state, input, AIUtil.directionTo(position, targetPosition)) then
+			memory.step += 1
+			if memory.step > #memory.pattern then
+				memory.pattern = nil
+				memory.nextPatternAt = now + randomBetween(ai.PatternPause)
+			end
+		else
+			memory.pattern = nil -- cooldown or rejected: pick again after a short pause
+			memory.nextPatternAt = now + 0.4
 		end
-	else
-		memory.pattern = nil -- cooldown or rejected: pick again after a short pause
-		memory.nextPatternAt = now + 0.4
 	end
 end
 
@@ -167,30 +215,49 @@ function EnemyBrain.OnSpawn(enemy)
 end
 
 function EnemyBrain.Tick(enemy)
-	local state, memory = enemy.state, enemy.memory
+	local state, memory, ai = enemy.state, enemy.memory, enemy.config.AI
+	local now = Time.now()
+
 	local _, why = CombatState.CanAct(state)
 	if why == "stunned" or why == "knocked down" then
 		AIUtil.stop(state) -- no movement while stunned, staggered or knocked down
+		setState(enemy, memory.mode or "Idle", "Stunned")
 		return
 	end
 
+	-- Re-check the current target: lost, dead or past the leash -> go home.
 	local target = memory.target
-	if target and (not CombatState.IsAlive(target) or not withinLeash(enemy, target.root.Position)) then
-		dropTarget(enemy)
-		target = nil
-		setState(enemy, "Return")
+	if target then
+		local visible = CombatState.IsAlive(target) and AIUtil.hasLineOfSight(state, target)
+		if visible then
+			memory.lastSeenAt = now
+		end
+		local drop, reason = MeleeLogic.shouldDropTarget({
+			now = now,
+			alive = CombatState.IsAlive(target),
+			distance = AIUtil.flatDistance(state.root.Position, target.root.Position),
+			targetFromHome = distanceFromHome(enemy, target.root.Position),
+			visible = visible,
+			lastSeenAt = memory.lastSeenAt or now,
+		}, ai)
+		if drop then
+			debugLog(enemy, `dropped target ({reason})`)
+			dropTarget(enemy)
+			target = nil
+			setState(enemy, "Return")
+		end
 	end
-	if memory.mode == "Return" and not withinLeash(enemy, state.root.Position) then
-		tickReturn(enemy)
-		return
-	end
+
+	-- Look for a (new) target: idle, or on the way home but still inside the leash.
 	if not target then
-		target = findTarget(enemy)
-		memory.target = target
+		local candidate = findTarget(enemy)
+		if candidate then
+			acquire(enemy, candidate, "detected")
+			target = candidate
+		end
 	end
 
 	if target then
-		setState(enemy, "Engage")
 		tickEngage(enemy, target)
 	elseif memory.mode == "Return" then
 		tickReturn(enemy)
@@ -202,6 +269,10 @@ end
 
 function EnemyBrain.OnThreat(enemy, attacker, _attackId: string, windup: number)
 	local state, ai = enemy.state, enemy.config.AI
+	-- A player swinging at an idle enemy right next to it is noticed at once.
+	if not enemy.memory.target and AIUtil.hasLineOfSight(state, attacker) then
+		acquire(enemy, attacker, "threatened")
+	end
 	if enemy.memory.target ~= attacker or not CombatState.CanAct(state) then
 		return
 	end
@@ -222,8 +293,15 @@ function EnemyBrain.OnThreat(enemy, attacker, _attackId: string, windup: number)
 	end
 end
 
-function EnemyBrain.OnDamaged(enemy, _attacker, result: string)
+function EnemyBrain.OnDamaged(enemy, attacker, result: string)
 	local ai, memory = enemy.config.AI, enemy.memory
+	-- Always fight back against whoever hits it (even from behind a wall),
+	-- unless it is already busy with another player who is still alive.
+	if attacker.isPlayer and (not memory.target or not CombatState.IsAlive(memory.target)) then
+		acquire(enemy, attacker, "attacked")
+	elseif memory.target == attacker then
+		memory.lastSeenAt = Time.now()
+	end
 	if result ~= "Hit" or ai.DodgeAfterHits <= 0 then
 		return
 	end

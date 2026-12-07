@@ -3,10 +3,12 @@
 	Loads services in dependency order, then runs Init (wire-up; no work that
 	depends on another service having started) and Start (loops, listeners).
 
-	* Any require/Init failure stops the boot with the service name in the
-	  error, so a half-started server never accepts players silently.
-	* A Start failure is reported with the service name; other services keep
-	  running.
+	* A require/Init/Start failure is reported in red in Output with the
+	  service name, and the OTHER services still boot. (It used to abort the
+	  whole boot: one broken system then disabled enemies, combat and
+	  everything else, which looks like "nothing works".) A service that
+	  failed to require or Init is not started.
+	* ReplicatedStorage.BootErrors counts the failures (0 = clean boot).
 	* When Init has finished everywhere, ReplicatedStorage gets the attributes
 	  ServerReady = true and GameVersion, which clients wait for.
 
@@ -36,17 +38,34 @@ local ORDER = {
 
 local bootStart = os.clock()
 
-local function run(name: string, phase: string, fn: () -> ())
+local bootErrors = 0
+local failed: { [string]: boolean } = {}
+
+-- Runs one boot step; on failure prints the error in red and carries on.
+local function run(name: string, phase: string, fn: () -> ()): boolean
 	local ok, err = xpcall(fn, debug.traceback)
 	if not ok then
-		error(`[Bootstrap] {name}:{phase} failed - server boot aborted\n{err}`, 0)
+		bootErrors += 1
+		failed[name] = true
+		ReplicatedStorage:SetAttribute("BootErrors", bootErrors)
+		task.spawn(
+			error,
+			`[Bootstrap] {name}:{phase} FAILED - this system is disabled, others keep running\n{err}`,
+			0
+		)
 	end
+	return ok
 end
 
 local loaded = {}
 for _, name in ORDER do
 	local module = Services:FindFirstChild(name)
-	assert(module and module:IsA("ModuleScript"), `[Bootstrap] missing service {name}`)
+	if not (module and module:IsA("ModuleScript")) then
+		bootErrors += 1
+		failed[name] = true
+		task.spawn(error, `[Bootstrap] missing service {name}`, 0)
+		continue
+	end
 	run(name, "require", function()
 		loaded[name] = require(module)
 	end)
@@ -60,7 +79,7 @@ end
 
 for _, name in ORDER do
 	local service = loaded[name]
-	if service.Init then
+	if service and not failed[name] and service.Init then
 		local start = os.clock()
 		run(name, "Init", function()
 			service:Init()
@@ -76,20 +95,19 @@ end
 
 for _, name in ORDER do
 	local service = loaded[name]
-	if service.Start then
-		task.spawn(function()
-			local ok, err = xpcall(service.Start, debug.traceback, service)
-			if not ok then
-				warn(`[Bootstrap] {name}:Start failed\n{err}`)
-			end
+	if service and not failed[name] and service.Start then
+		task.spawn(run, name, "Start", function()
+			service:Start()
 		end)
 	end
 end
 
 ReplicatedStorage:SetAttribute("GameVersion", GameConfig.Version)
+ReplicatedStorage:SetAttribute("BootErrors", bootErrors)
 ReplicatedStorage:SetAttribute("ServerReady", true)
 
 print(
 	`[Bootstrap] {GameConfig.Codename} v{GameConfig.Version} server ready in `
 		.. `{string.format("%.2f", os.clock() - bootStart)}s: {table.concat(ORDER, ", ")}`
+		.. (if bootErrors > 0 then ` ({bootErrors} FAILED - see the red errors above)` else "")
 )

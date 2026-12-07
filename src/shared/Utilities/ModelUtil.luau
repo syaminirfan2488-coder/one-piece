@@ -44,12 +44,20 @@ function ModelUtil.combatantFromPart(part: Instance): Model?
 	return nil
 end
 
+-- Horizontal UNIT direction of `vector` (Y dropped, then normalised), or zero.
+-- This is a direction, not a distance: use flatDistance for distances.
 function ModelUtil.flat(vector: Vector3): Vector3
 	local flat = Vector3.new(vector.X, 0, vector.Z)
 	if flat.Magnitude < 1e-4 then
 		return Vector3.zero
 	end
 	return flat.Unit
+end
+
+-- Horizontal (X/Z) distance between two points, ignoring height.
+function ModelUtil.flatDistance(a: Vector3, b: Vector3): number
+	local dx, dz = a.X - b.X, a.Z - b.Z
+	return math.sqrt(dx * dx + dz * dz)
 end
 
 function ModelUtil.isFiniteVector(value: any): boolean

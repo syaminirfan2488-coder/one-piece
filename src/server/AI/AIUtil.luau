@@ -32,6 +32,29 @@ function AIUtil.nearestPlayer(
 	return best
 end
 
+--[[
+	True when nothing solid stands between the two models (eye height to eye
+	height). Enemies use it before noticing a player, so they never aggro
+	through walls, rocks or buildings. Non-collidable parts (foliage, VFX,
+	hitbox helpers) do not block sight.
+]]
+AIUtil.EyeHeight = 1.5
+function AIUtil.hasLineOfSight(from: CombatState.State, to: CombatState.State): boolean
+	local origin = from.root.Position + Vector3.new(0, AIUtil.EyeHeight, 0)
+	local target = to.root.Position + Vector3.new(0, AIUtil.EyeHeight, 0)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { from.model, to.model }
+	params.RespectCanCollide = true
+	params.IgnoreWater = true
+	local hit = workspace:Raycast(origin, target - origin, params)
+	if not hit then
+		return true
+	end
+	-- Another combatant (e.g. a second enemy) is not a wall.
+	return ModelUtil.combatantFromPart(hit.Instance) ~= nil
+end
+
 function AIUtil.face(state: CombatState.State, target: Vector3)
 	local root = state.root
 	local flat = Vector3.new(target.X, root.Position.Y, target.Z)
@@ -40,8 +63,12 @@ function AIUtil.face(state: CombatState.State, target: Vector3)
 	end
 end
 
+-- Horizontal distance in studs. (This used to return ModelUtil.flat(a - b).Magnitude:
+-- flat() normalises, so every AI distance came out as 0 or 1 and enemies
+-- believed they were always in attack range, never chased, and the boss arena
+-- treated every player on the island as "inside".)
 function AIUtil.flatDistance(a: Vector3, b: Vector3): number
-	return ModelUtil.flat(a - b).Magnitude
+	return ModelUtil.flatDistance(a, b)
 end
 
 function AIUtil.directionTo(from: Vector3, to: Vector3): Vector3

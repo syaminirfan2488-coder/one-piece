@@ -24,7 +24,8 @@ local UIConfig = {
 	Panels = {
 		PlayerPanel = { 318, 96 },
 		QuestTracker = { 270, 110 },
-		BossBar = { 540, 64 },
+		BossBar = { 600, 158 }, -- cinematic boss HUD (BossHUDConfig.Variants)
+		BossBarCompact = { 440, 134 }, -- phones / narrow windows
 		Dialogue = { 540, 130 },
 		Toasts = { 420, 114 }, -- three toasts
 		Banner = { 800, 84 },
@@ -35,6 +36,13 @@ local UIConfig = {
 		ActionBar = { 470, 58 },
 	},
 	MinBossBarWidth = 300, -- base px; narrower and the top row is re-flowed
+	-- The full boss HUD is used only if it gets at least this share of its
+	-- base width; otherwise the compact variant is used.
+	BossFullMinFit = 0.9,
+	BossFullMinScale = 0.7, -- touch: below this the compact HUD reads better
+	BossTouchCompactScale = 0.8, -- touch: compact HUD may grow to this if there is room
+	BossTouchMinScale = 0.55, -- touch: smallest compact HUD tried in the top strip
+	BossTouchMaxHeight = 0.3, -- touch: share of the screen height the boss HUD may take
 	MinToastRows = 2,
 	ToastRowHeight = 40,
 

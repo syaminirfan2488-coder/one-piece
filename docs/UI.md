@@ -6,7 +6,8 @@ The whole interface is built from code. One pure module decides where everything
 |---|---|---|
 | Layout maths | `src/shared/UI/UILayout.luau` | `compute(width, height, platform)` returns a pixel rectangle for every panel, button and the joystick zone. `validate(layout)` lists any overlaps, off-screen items or too-small buttons. |
 | Tunables | `src/shared/Config/UIConfig.luau` | Base sizes, margins, scale limits, button ring geometry, joystick feel, the `CustomJoystick` switch. |
-| HUD | `src/client/Controllers/UIController.luau` | Builds the panels, applies the layout on every resize or platform change, and drives the bars, tracker, dialogue, boss bar, toasts, banners and rewards. |
+| HUD | `src/client/Controllers/UIController.luau` | Builds the panels, applies the layout on every resize or platform change, and drives the bars, tracker, dialogue, boss HUD, toasts, banners and rewards. |
+| Boss HUD | `src/client/UI/BossHUD/` | Cinematic boss encounter HUD; full and compact variants chosen by UILayout. See `docs/BOSS_HUD.md`. |
 | Touch controls | `src/client/Controllers/TouchController.luau` | Virtual joystick, touch buttons, and handing movement over from Roblox's default thumbstick. |
 | Tests | `tests/UILayout.spec.luau` | 14 touch sizes, 10 desktop sizes × keyboard and gamepad, plus behaviour checks. |
 | Preview | `tools/ui-preview/preview.sh` | Draws the computed layouts into one PNG, to check the maths by eye. It is not a Roblox render. |
